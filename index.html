@@ -1,0 +1,2649 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kho Giá Tài Sản — Bất động sản &amp; Động sản</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .leaflet-container { font-family: 'Inter', sans-serif; z-index: 1; }
+    .leaflet-crosshair { cursor: crosshair !important; }
+    .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .price-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      transform: translate(-50%, -50%);
+      cursor: pointer;
+    }
+    .price-pin-mt { background-color: #1d4ed8; }
+    .price-pin-hxh { background-color: #047857; }
+    .price-pin-hn { background-color: #c2410c; }
+    .price-pin-apt { background-color: #7c3aed; }
+    .price-pin-warn { box-shadow: 0 0 0 2px #f43f5e, 0 2px 6px rgba(15,23,42,0.35); }
+    .price-pin-stale { opacity: 0.72; filter: saturate(0.7); }
+    .price-pin-multi { font-size: 9px; margin-left: 4px; padding: 0 4px; border-radius: 9999px; background: rgba(255,255,255,0.28); }
+    .chip-btn {
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip-btn:hover { background: #f8fafc; }
+    .chip-adv-active { background: #ecfdf5; border-color: #10b981; color: #065f46; font-weight: 600; }
+    .chip-dis-active { background: #fff1f2; border-color: #f43f5e; color: #9f1239; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen antialiased flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-2xs">
+    <div class="w-full px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="database" class="w-4 h-4"></i>
+        </div>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-sm sm:text-base font-bold tracking-tight truncate">Kho Giá Tài Sản</span>
+          <span id="connectionBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            Local Mode
+          </span>
+        </div>
+      </div>
+
+      <!-- Primary Workspace Switcher -->
+      <nav class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="tablist">
+        <button id="wsBtnBds" type="button" data-ws="bds" class="ws-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-xs transition inline-flex items-center gap-1.5">
+          <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+          <span>Bất động sản</span>
+          <span id="countBadgeBds" class="text-[11px] px-1.5 py-0.2 rounded-full bg-white/20">0</span>
+        </button>
+        <button id="wsBtnDs" type="button" data-ws="dong_san" class="ws-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition inline-flex items-center gap-1.5">
+          <i data-lucide="truck" class="w-3.5 h-3.5"></i>
+          <span>Động sản</span>
+          <span id="countBadgeDs" class="text-[11px] px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">0</span>
+        </button>
+      </nav>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnSyncNow" type="button" class="hidden p-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition" title="Tải lại từ Google Sheets">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+        <button id="btnOpenSheets" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+          <span class="hidden md:inline">Google Sheets</span>
+        </button>
+        <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition" title="Xuất Excel CSV phân hệ hiện tại">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden lg:inline">Xuất CSV</span>
+        </button>
+        <button id="btnAddAsset" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition shadow-xs">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Thêm tài sản</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== WORKSPACE 1: BẤT ĐỘNG SẢN ==================== -->
+  <div id="workspaceBds" class="flex-1 flex flex-col w-full">
+    <!-- Filter Ribbon -->
+    <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+        <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+          <button id="bdsViewMapBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-blue-700 shadow-2xs inline-flex items-center gap-1">
+            <i data-lucide="map" class="w-3.5 h-3.5"></i> Bản đồ
+          </button>
+          <button id="bdsViewTableBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1">
+            <i data-lucide="table" class="w-3.5 h-3.5"></i> Bảng đầy đủ
+          </button>
+        </div>
+
+        <div class="relative flex-1 min-w-[180px] max-w-xs">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="bdsSearch" type="text" placeholder="Tìm đường, dự án, quận, lợi thế/bất lợi..." class="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <select id="bdsFilterSubType" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="">Mọi loại BĐS</option>
+        </select>
+
+        <select id="bdsFilterDistrict" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="">Mọi quận/huyện</option>
+        </select>
+
+        <select id="bdsFilterPosition" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="">Mọi vị trí / tầng</option>
+          <option value="Mặt tiền">Mặt tiền</option>
+          <option value="Hẻm xe hơi">Hẻm xe hơi</option>
+          <option value="Hẻm nhỏ / Khác">Hẻm nhỏ / Khác</option>
+          <option value="Tầng thấp">Chung cư — Tầng thấp</option>
+          <option value="Tầng trung">Chung cư — Tầng trung</option>
+          <option value="Tầng cao">Chung cư — Tầng cao</option>
+        </select>
+
+        <select id="bdsFilterPriceType" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="">Mọi nguồn giá</option>
+          <option value="Kết quả TĐG">Kết quả TĐG</option>
+          <option value="Thông tin thị trường - Giá giao dịch">TT Thị trường - Giao dịch</option>
+          <option value="Thông tin thị trường - Giá chào">TT Thị trường - Giá chào</option>
+        </select>
+
+        <select id="bdsFilterAge" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="0">Mọi thời điểm</option>
+          <option value="6">6 tháng gần nhất</option>
+          <option value="12">12 tháng gần nhất</option>
+        </select>
+
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none px-2 py-1 rounded-lg hover:bg-slate-50">
+          <input id="bdsExcludeHeavyDis" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+          <span>Loại điểm bất lợi khỏi ĐG TB</span>
+        </label>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <button id="bdsResetFilter" type="button" class="text-slate-500 hover:text-slate-900 underline">Xóa lọc</button>
+        <label class="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer">
+          <i data-lucide="upload" class="w-3 h-3"></i> Nhập JSON
+          <input id="inputImportJson" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="btnExportJson" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
+          <i data-lucide="file-json" class="w-3 h-3"></i> Backup
+        </button>
+      </div>
+    </div>
+
+    <!-- BĐS Sub-view 1: SPLIT-SCREEN MAP (1-click Full Map toggle) -->
+    <div id="bdsMapSection" class="flex-1 flex flex-col lg:flex-row w-full relative" style="min-height: 600px;">
+      <div id="bdsMapPane" class="relative flex-1 flex flex-col bg-slate-200 min-w-0">
+        <div class="bg-white/95 backdrop-blur border-b border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-10">
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <input id="mapCenterInput" type="text" placeholder="Dán tọa độ tâm (10.7756, 106.7019)" class="w-44 px-2 py-1 text-xs border border-slate-200 rounded-md focus:outline-none focus:border-blue-500" />
+            <select id="mapRadiusSelect" class="px-2 py-1 text-xs border border-slate-200 rounded-md bg-white">
+              <option value="0">Tắt bán kính</option>
+              <option value="0.5">0.5 km</option>
+              <option value="1">1 km</option>
+              <option value="2" selected>2 km</option>
+              <option value="5">5 km</option>
+              <option value="10">10 km</option>
+            </select>
+            <button id="btnApplyMapCenter" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700">Đặt tâm</button>
+            <button id="btnClearRadius" type="button" class="px-2 py-1 text-xs rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50">Xóa vòng</button>
+            <span class="h-4 w-px bg-slate-200 mx-0.5 hidden sm:inline-block"></span>
+            <button id="btnMapAddMode" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 inline-flex items-center gap-1 transition">
+              <i data-lucide="map-pin-plus" class="w-3.5 h-3.5"></i> Ghim điểm mới
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs">
+            <span class="hidden xl:inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-700"></span>Mặt tiền</span>
+            <span class="hidden xl:inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-700"></span>HXH</span>
+            <span class="hidden xl:inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-700"></span>Hẻm nhỏ</span>
+            <span class="hidden xl:inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-violet-600"></span>Chung cư</span>
+            <button id="btnToggleTile" type="button" class="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium">Vệ tinh</button>
+            <button id="btnToggleSplit" type="button" class="px-2.5 py-1 rounded-md bg-slate-900 text-white hover:bg-slate-800 font-semibold inline-flex items-center gap-1">
+              <i data-lucide="panel-right-close" class="w-3.5 h-3.5"></i>
+              <span id="toggleSplitLabel">Full bản đồ</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="mapAddBanner" class="hidden bg-blue-600 text-white text-xs font-medium px-4 py-1.5 flex items-center justify-between z-10">
+          <span>Click bất kỳ vị trí nào trên bản đồ để mở form thêm BĐS đã điền sẵn tọa độ GPS.</span>
+          <button id="btnCancelMapAdd" type="button" class="underline font-semibold">Tắt chế độ</button>
+        </div>
+
+        <div id="mapContainer" class="w-full" style="height: 580px;"></div>
+      </div>
+
+      <!-- Right Side List Pane -->
+      <aside id="bdsSidePane" class="w-full lg:w-[34%] xl:w-[32%] bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col" style="height: 625px;">
+        <div class="p-3.5 border-b border-slate-200 bg-slate-50/70 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Đối chiếu mặt bằng giá</h2>
+            <span id="mapSummaryCount" class="text-xs font-semibold text-blue-700">0 điểm</span>
+          </div>
+          <p id="mapSummaryHint" class="text-[11px] text-slate-500">Click bản đồ để khoanh bán kính &amp; đo khoảng cách.</p>
+          <div id="mapPositionBreakdown" class="grid grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <div id="mapAssetList" class="flex-1 overflow-y-auto custom-scrollbar divide-y divide-slate-100 p-2 space-y-1"></div>
+      </aside>
+    </div>
+
+    <!-- BĐS Sub-view 2: FULL TABLE -->
+    <div id="bdsTableSection" class="hidden p-4 sm:p-6">
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th class="py-3 px-4">Tài sản &amp; Lợi thế / Bất lợi</th>
+                <th class="py-3 px-4">Vị trí / Đường / Dự án</th>
+                <th class="py-3 px-4">Thông số đặc thù</th>
+                <th class="py-3 px-4 text-right">Đơn giá / Tổng giá</th>
+                <th class="py-3 px-4">Nguồn &amp; Mốc giá</th>
+                <th class="py-3 px-4 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="bdsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+        <div id="bdsEmptyState" class="hidden py-12 text-center text-sm text-slate-500">Chưa có bản ghi BĐS phù hợp với bộ lọc.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== WORKSPACE 2: ĐỘNG SẢN ==================== -->
+  <div id="workspaceDs" class="hidden flex-1 flex flex-col w-full">
+    <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+        <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+          <button id="dsViewTableBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-emerald-700 shadow-2xs inline-flex items-center gap-1">
+            <i data-lucide="table" class="w-3.5 h-3.5"></i> Khung giá &amp; Bảng
+          </button>
+          <button id="dsViewChartBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1">
+            <i data-lucide="scatter-chart" class="w-3.5 h-3.5"></i> Biểu đồ theo Năm SX
+          </button>
+        </div>
+
+        <div class="relative flex-1 min-w-[180px] max-w-xs">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="dsSearch" type="text" placeholder="Tìm hãng, model, thông số, lợi thế/bất lợi..." class="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <select id="dsFilterSubType" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="">Mọi loại Động sản</option>
+        </select>
+
+        <select id="dsFilterBrand" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="">Mọi hãng SX</option>
+        </select>
+
+        <input id="dsFilterYearMin" type="number" min="1980" max="2030" placeholder="Từ năm" class="w-20 px-2 py-1.5 text-xs border border-slate-200 rounded-lg" />
+        <input id="dsFilterYearMax" type="number" min="1980" max="2030" placeholder="Đến năm" class="w-20 px-2 py-1.5 text-xs border border-slate-200 rounded-lg" />
+
+        <select id="dsFilterPriceType" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="">Mọi nguồn giá</option>
+          <option value="Kết quả TĐG">Kết quả TĐG</option>
+          <option value="Thông tin thị trường - Giá giao dịch">TT Thị trường - Giao dịch</option>
+          <option value="Thông tin thị trường - Giá chào">TT Thị trường - Giá chào</option>
+        </select>
+
+        <select id="dsFilterAge" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="0">Mọi thời điểm</option>
+          <option value="6">6 tháng gần nhất</option>
+          <option value="12">12 tháng gần nhất</option>
+        </select>
+
+        <select id="dsSort" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+          <option value="year_desc">Năm SX mới → cũ</option>
+          <option value="date_desc">Ngày kiểm chứng mới nhất</option>
+          <option value="price_desc">Giá cao → thấp</option>
+          <option value="price_asc">Giá thấp → cao</option>
+        </select>
+      </div>
+
+      <button id="dsResetFilter" type="button" class="text-xs text-slate-500 hover:text-slate-900 underline">Xóa lọc</button>
+    </div>
+
+    <div class="p-4 sm:p-6 space-y-5 w-full">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+          <div class="text-xs text-slate-500 font-medium">Số Động sản đang lọc</div>
+          <div id="dsKpiCount" class="mt-1 text-xl font-bold text-slate-900">0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+          <div class="text-xs text-slate-500 font-medium">Giá trung bình</div>
+          <div id="dsKpiAvg" class="mt-1 text-xl font-bold text-emerald-700">—</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+          <div class="text-xs text-slate-500 font-medium">Khoảng giá (Min – Max)</div>
+          <div id="dsKpiRange" class="mt-1 text-lg font-bold text-slate-900 truncate">—</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+          <div class="text-xs text-slate-500 font-medium">Số dòng Model / Nhóm</div>
+          <div id="dsKpiModels" class="mt-1 text-xl font-bold text-slate-900">0</div>
+        </div>
+      </div>
+
+      <div id="dsTableSection" class="space-y-4">
+        <div>
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Khung giá nhanh theo Model (Bấm để lọc nhanh)</h3>
+          <div id="dsModelCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th class="py-3 px-4">Tài sản &amp; Lợi thế / Bất lợi</th>
+                  <th class="py-3 px-4">Phân loại / Hãng / Model</th>
+                  <th class="py-3 px-4">Thông số kỹ thuật đa biến &amp; CLCL</th>
+                  <th class="py-3 px-4 text-right">Giá kiểm chứng</th>
+                  <th class="py-3 px-4">Nguồn &amp; Mốc giá</th>
+                  <th class="py-3 px-4 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="dsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+          <div id="dsEmptyState" class="hidden py-12 text-center text-sm text-slate-500">Chưa có bản ghi Động sản phù hợp với bộ lọc.</div>
+        </div>
+      </div>
+
+      <div id="dsChartSection" class="hidden bg-white rounded-xl border border-slate-200 p-5">
+        <div class="mb-4">
+          <h3 class="text-sm font-bold text-slate-900">Phân bố Giá Động sản theo Năm sản xuất</h3>
+          <p class="text-xs text-slate-500">Điểm xanh: tình trạng bình thường · Điểm đỏ: có yếu tố bất lợi</p>
+        </div>
+        <div class="relative h-80">
+          <canvas id="chartDsScatter"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Asset -->
+  <div id="modalAsset" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="modalAssetTitle" class="text-base font-bold text-slate-900">Thêm tài sản đã kiểm chứng</h2>
+        <button id="btnCloseAssetModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="assetForm" class="p-5 overflow-y-auto custom-scrollbar space-y-4">
+        <input type="hidden" id="fieldId" />
+
+        <!-- Duplicate Warning -->
+        <div id="dupWarningBox" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 space-y-2">
+          <div class="font-bold flex items-center gap-1.5">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>
+            <span>Phát hiện bản ghi có thể bị trùng lặp:</span>
+          </div>
+          <p id="dupWarningText"></p>
+          <div class="flex items-center gap-2">
+            <button id="btnConfirmDupSave" type="button" class="px-3 py-1 rounded-md bg-amber-600 text-white font-semibold hover:bg-amber-700">Vẫn lưu bản ghi này</button>
+            <button id="btnDismissDup" type="button" class="px-3 py-1 rounded-md border border-amber-300 bg-white text-amber-800 hover:bg-amber-100">Để tôi kiểm tra lại</button>
+          </div>
+        </div>
+
+        <!-- Category Switch -->
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+          <button type="button" id="btnCatBds" class="py-2 text-sm font-semibold rounded-lg bg-white text-blue-700 shadow-xs transition">Bất động sản</button>
+          <button type="button" id="btnCatDs" class="py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition">Động sản</button>
+        </div>
+        <input type="hidden" id="fieldCategory" value="bds" />
+
+        <!-- Common Fields -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên / Mô tả ngắn tài sản *</label>
+            <input id="fieldTitle" type="text" required placeholder="VD: Căn hộ 2PN Vinhomes Central Park hoặc Dây chuyền đóng chai 3.000 chai/giờ" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/15" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Phân loại chi tiết *</label>
+            <select id="fieldSubType" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nguồn dữ liệu *</label>
+            <select id="fieldPriceType" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none">
+              <option value="Kết quả TĐG">Kết quả TĐG (không cần liên hệ)</option>
+              <option value="Thông tin thị trường - Giá giao dịch">Thông tin thị trường - Giá giao dịch</option>
+              <option value="Thông tin thị trường - Giá chào">Thông tin thị trường - Giá chào</option>
+            </select>
+          </div>
+
+          <!-- Conditional Contact Field -->
+          <div id="groupContactField" class="hidden sm:col-span-2 p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+            <label class="block text-xs font-semibold text-amber-900 mb-1">Thông tin liên hệ (Người cung cấp / Môi giới / Đại lý)</label>
+            <input id="fieldContact" type="text" placeholder="VD: Anh Minh - 0909.xxx.xxx" class="w-full px-3 py-2 text-sm border border-amber-200 rounded-lg bg-white focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày kiểm chứng / TĐG *</label>
+            <input id="fieldSurveyDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tỉnh / Thành phố *</label>
+            <input id="fieldProvince" type="text" required placeholder="VD: TP. Hồ Chí Minh" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Quận / Huyện *</label>
+            <input id="fieldDistrict" type="text" required placeholder="VD: Bình Thạnh" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none" />
+          </div>
+
+          <div id="groupStreetField">
+            <label id="labelStreetField" class="block text-xs font-semibold text-slate-700 mb-1">Tuyến đường / Khu dân cư</label>
+            <input id="fieldStreet" type="text" placeholder="VD: Nguyễn Thị Minh Khai" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- BĐS GROUP A: NHÀ ĐẤT (Nhà phố, Đất nền, Biệt thự, Đất NN/SXKD, Nhà xưởng) -->
+        <div id="groupBdsLandFields" class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-blue-800 uppercase tracking-wider">Giá đất &amp; Thông số Nhà đất</span>
+            <span id="unitPriceBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-700 text-white">— tr/m²</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-blue-900 mb-1">Đơn giá đất (triệu/m²)</label>
+              <input id="fieldUnitPriceMil" type="number" step="0.1" min="0" placeholder="Nhập thẳng hoặc tự tính" class="w-full px-2.5 py-1.5 text-sm font-semibold border border-blue-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Tổng giá trị (VNĐ)</label>
+              <input id="fieldPriceBds" type="number" min="0" step="1000000" placeholder="VD: 18500000000" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-medium text-slate-700">Giá trị CTXD trừ ra (VNĐ)</label>
+                <button id="btnToggleBldCalc" type="button" class="text-[11px] font-semibold text-blue-700 hover:underline">Tách nhanh</button>
+              </div>
+              <input id="fieldBuildingValue" type="number" min="0" step="1000000" placeholder="0 nếu đất trống" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+
+          <div id="bldCalcBox" class="hidden p-2.5 rounded-lg bg-white border border-blue-200 grid grid-cols-3 gap-2 items-end">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Đơn giá XD (tr/m² sàn)</label>
+              <input id="calcBldRate" type="number" step="0.5" min="0" value="7" class="w-full px-2 py-1 text-xs border border-slate-200 rounded-md" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">CLCL CTXD (%)</label>
+              <input id="calcBldClcl" type="number" step="5" min="0" max="100" value="70" class="w-full px-2 py-1 text-xs border border-slate-200 rounded-md" />
+            </div>
+            <button id="btnApplyBldCalc" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-blue-600 text-white hover:bg-blue-700">Tính CTXD</button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Vị trí *</label>
+              <select id="fieldPosition" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white">
+                <option value="Mặt tiền">Mặt tiền</option>
+                <option value="Hẻm xe hơi">Hẻm xe hơi</option>
+                <option value="Hẻm nhỏ / Khác">Hẻm nhỏ / Khác</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Loại đất</label>
+              <select id="fieldLandType" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white">
+                <option value="Đất ở đô thị (ODT)">Đất ở đô thị (ODT)</option>
+                <option value="Đất ở nông thôn (ONT)">Đất ở nông thôn (ONT)</option>
+                <option value="Đất CLN / Nông nghiệp">Đất CLN / Nông nghiệp</option>
+                <option value="Đất SKC / KCN / TMDV">Đất SKC / KCN / TMDV</option>
+                <option value="Đất hỗn hợp">Đất hỗn hợp</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">DT đất (m²)</label>
+              <input id="fieldLandArea" type="number" step="0.1" min="0" placeholder="80" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">DT sàn (m²)</label>
+              <input id="fieldFloorArea" type="number" step="0.1" min="0" placeholder="260" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Mặt tiền (m)</label>
+              <input id="fieldFrontage" type="number" step="0.1" min="0" placeholder="4.5" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Đường rộng (m)</label>
+              <input id="fieldRoadWidth" type="number" step="0.1" min="0" placeholder="6" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-slate-700 mb-1">Pháp lý</label>
+              <select id="fieldLegalStatus" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white">
+                <option value="Sổ hồng lâu dài">Sổ hồng lâu dài</option>
+                <option value="Đất 50 năm trả tiền 1 lần">Đất 50 năm trả tiền 1 lần</option>
+                <option value="Đất thuê trả tiền hàng năm">Đất thuê trả tiền hàng năm</option>
+                <option value="Hợp đồng mua bán">Hợp đồng mua bán</option>
+                <option value="Giấy tay / Vi bằng">Giấy tay / Vi bằng</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Multi-Land-Type Breakdown (1 thửa có 2-3 loại đất) -->
+          <div class="pt-2 border-t border-blue-200/70 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-blue-900">Cơ cấu nhiều loại đất (chỉ thêm khi 1 thửa có 2–3 loại đất)</span>
+              <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                  <input id="fieldLandLumpSum" type="checkbox" class="rounded border-slate-300 text-blue-600" />
+                  <span>Giá trọn lô (chưa tách đơn giá)</span>
+                </label>
+                <button id="btnAddLandRow" type="button" class="text-xs font-semibold text-blue-700 hover:text-blue-900 inline-flex items-center gap-1">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Thêm loại đất
+                </button>
+              </div>
+            </div>
+            <div id="landBreakdownContainer" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- BĐS GROUP B: CĂN HỘ CHUNG CƯ (Dedicated Apartment Fields) -->
+        <div id="groupBdsAptFields" class="hidden p-3.5 rounded-xl bg-violet-50/70 border border-violet-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-violet-800 uppercase tracking-wider">Giá &amp; Thông số Căn hộ chung cư</span>
+            <span id="aptUnitPriceBadge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-violet-700 text-white">— tr/m²</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-violet-900 mb-1">Đơn giá thông thủy (tr/m²)</label>
+              <input id="fieldAptUnitMil" type="number" step="0.1" min="0" placeholder="Nhập thẳng hoặc tự tính" class="w-full px-2.5 py-1.5 text-sm font-semibold border border-violet-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Tổng giá căn hộ (VNĐ)</label>
+              <input id="fieldAptPrice" type="number" min="0" step="1000000" placeholder="VD: 5450000000" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">DT thông thủy (m²)</label>
+              <input id="fieldAptArea" type="number" step="0.1" min="0" placeholder="78" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Thiết kế (PN/WC)</label>
+              <input id="fieldAptLayout" type="text" placeholder="2PN - 2WC" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Khoảng tầng</label>
+              <select id="fieldAptFloor" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white">
+                <option value="Tầng trung">Tầng trung</option>
+                <option value="Tầng cao">Tầng cao</option>
+                <option value="Tầng thấp">Tầng thấp</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Hướng / View</label>
+              <input id="fieldAptView" type="text" placeholder="Đông Nam, view sông" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Nội thất</label>
+              <select id="fieldAptFurnish" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white">
+                <option value="Nội thất cơ bản">Nội thất cơ bản</option>
+                <option value="Đầy đủ nội thất">Đầy đủ nội thất</option>
+                <option value="Bàn giao thô">Bàn giao thô</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Pháp lý căn hộ</label>
+              <select id="fieldAptLegal" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white">
+                <option value="Sổ hồng lâu dài">Sổ hồng lâu dài</option>
+                <option value="Hợp đồng mua bán">Hợp đồng mua bán</option>
+                <option value="Sở hữu 50 năm / Officetel">Sở hữu 50 năm / Officetel</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shared GPS Box for All BĐS (Land + Apartment) -->
+        <div id="groupBdsGps" class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tọa độ GPS trên bản đồ * (bắt buộc cho BĐS — dán từ Google Maps hoặc dùng nút Ghim điểm mới)</label>
+          <div class="flex gap-2">
+            <input id="fieldCoordsPaste" type="text" placeholder="10.7756, 106.7019" class="flex-1 min-w-0 px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            <button id="btnGetGps" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-blue-200 bg-white text-blue-700 hover:bg-blue-50 whitespace-nowrap">Lấy GPS</button>
+          </div>
+        </div>
+
+        <!-- ĐỘNG SẢN: Dynamic Multi-Attribute Specs -->
+        <div id="groupDsFields" class="hidden p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-800 uppercase tracking-wider">Giá &amp; Thông số Động sản (Đa biến theo loại)</span>
+            <span id="priceDsPreview" class="text-xs font-semibold text-emerald-700">—</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-emerald-900 mb-1">Giá kiểm chứng (VNĐ) *</label>
+              <input id="fieldPriceDs" type="number" min="0" step="1000000" placeholder="VD: 1150000000" class="w-full px-2.5 py-1.5 text-sm font-semibold border border-emerald-300 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Giá mới 100% tham chiếu (VNĐ)</label>
+              <input id="fieldNewPriceRef" type="number" min="0" step="1000000" placeholder="Tùy chọn để nội suy %" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Hãng SX / Nhà chế tạo</label>
+              <input id="fieldBrand" type="text" placeholder="Komatsu, Hino, Krones..." class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Model / Số loại / Quy cách</label>
+              <input id="fieldModel" type="text" placeholder="PC200-8, A7 420HP..." class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Năm SX</label>
+              <input id="fieldYear" type="number" min="1980" max="2030" placeholder="2021" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Xuất xứ</label>
+              <input id="fieldOrigin" type="text" placeholder="Nhật Bản, Đức..." class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Chất lượng (%)</label>
+              <input id="fieldCondition" type="text" placeholder="VD: 80%" class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg bg-white" />
+            </div>
+          </div>
+
+          <!-- Dynamic Key-Value Specs Builder -->
+          <div class="pt-2 border-t border-emerald-200/70 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-emerald-900">Thông số kỹ thuật đặc thù (tự đổi gợi ý theo phân loại)</span>
+              <button id="btnAddSpecRow" type="button" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Thêm thông số
+              </button>
+            </div>
+            <div id="dynamicSpecsContainer" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Value-Affecting Factors (Dynamic by Sub-Type) -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-xs font-bold text-slate-800 uppercase tracking-wider">Yếu tố ảnh hưởng giá trị (Lợi thế / Bất lợi)</div>
+          <div>
+            <div class="text-xs font-semibold text-emerald-700 mb-1.5">Lợi thế</div>
+            <div id="chipsAdvantages" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-rose-700 mb-1.5">Bất lợi / Yếu tố trừ giá</div>
+            <div id="chipsDisadvantages" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú chi tiết</label>
+            <textarea id="fieldNotes" rows="2" placeholder="Ghi chú thêm về hiện trạng, quy hoạch, mức độ ảnh hưởng..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none"></textarea>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button id="btnCancelAsset" type="button" class="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Hủy</button>
+          <button id="btnSubmitAsset" type="submit" class="px-5 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">Lưu bản ghi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Google Sheets (2-Sheet Architecture) -->
+  <div id="modalSheets" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sheet" class="w-5 h-5 text-emerald-600"></i>
+          <h2 class="text-base font-bold text-slate-900">Google Sheets API (2 Sheet riêng: Kho_BDS &amp; Kho_DongSan)</h2>
+        </div>
+        <button id="btnCloseSheetsModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scrollbar space-y-5 text-sm">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Apps Script Web App URL *</label>
+            <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã bảo mật cá nhân (SECRET_TOKEN)</label>
+            <input id="gasTokenInput" type="password" placeholder="VD: khogia2026" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="btnConnectSheets" type="button" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition">Lưu &amp; Kết nối</button>
+            <button id="btnPushLocalToSheets" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition">Đẩy dữ liệu Local lên Sheets</button>
+            <button id="btnCopyQuickLink" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition inline-flex items-center gap-1"><i data-lucide="link" class="w-3.5 h-3.5"></i> Copy link cho điện thoại</button>
+            <button id="btnDisconnectSheets" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">Ngắt kết nối</button>
+          </div>
+          <p id="sheetsStatusMsg" class="text-xs text-slate-500">Hiện đang chạy Local Mode. Dữ liệu tách sạch thành 2 sheet riêng khi kết nối Google Sheets.</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Mã Apps Script (Code.gs) — Tự tạo 2 sheet sạch</h3>
+            <button id="btnCopyGas" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-900 text-white hover:bg-slate-800">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Sao chép Code.gs
+            </button>
+          </div>
+          <pre id="gasSetupCode" class="p-3 rounded-xl bg-slate-900 text-slate-100 text-xs overflow-x-auto custom-scrollbar leading-relaxed">const SECRET_TOKEN = 'khogia2026';
+
+// Ánh xạ 2 chiều giữa tiêu đề tiếng Việt trên Google Sheets và khóa JSON của Web App
+const SCHEMA = {
+  bds: {
+    sheet: 'Kho_BDS',
+    prefix: 'BDS',
+    map: [
+      ['id', 'Mã tài sản'],
+      ['category', 'Phân loại'],
+      ['sub_type', 'Loại BĐS'],
+      ['title', 'Tên / Mô tả tài sản'],
+      ['unit_price', 'Đơn giá (tr/m²)'],
+      ['price', 'Tổng giá (tỷ)'],
+      ['building_value', 'Giá trị CTXD (tỷ)'],
+      ['price_type', 'Nguồn giá'],
+      ['survey_date', 'Thời điểm giá'],
+      ['province', 'Tỉnh / TP'],
+      ['district', 'Quận / Huyện'],
+      ['street', 'Đường / Dự án'],
+      ['position', 'Vị trí / Khoảng tầng'],
+      ['land_type', 'Loại đất chính'],
+      ['land_area', 'Tổng DT đất (m²)'],
+      ['land_breakdown', 'Cơ cấu nhiều loại đất'],
+      ['floor_area', 'DT sàn / Thông thủy (m²)'],
+      ['frontage', 'Mặt tiền (m)'],
+      ['road_width', 'Đường rộng (m)'],
+      ['apt_layout', 'Thiết kế (PN/WC)'],
+      ['apt_view', 'Hướng / View / Nội thất'],
+      ['legal_status', 'Pháp lý &amp; Thời hạn SDĐ'],
+      ['lat', 'Vĩ độ (Lat)'],
+      ['lng', 'Kinh độ (Lng)'],
+      ['advantages', 'Lợi thế'],
+      ['disadvantages', 'Bất lợi'],
+      ['contact_info', 'Liên hệ'],
+      ['notes', 'Ghi chú']
+    ]
+  },
+  dong_san: {
+    sheet: 'Kho_DongSan',
+    prefix: 'DS',
+    map: [
+      ['id', 'Mã tài sản'],
+      ['category', 'Phân loại'],
+      ['sub_type', 'Loại động sản'],
+      ['title', 'Tên tài sản'],
+      ['price', 'Giá kiểm chứng (triệu)'],
+      ['new_price_ref', 'Giá mới 100% tham chiếu (triệu)'],
+      ['price_type', 'Nguồn giá'],
+      ['survey_date', 'Thời điểm giá'],
+      ['province', 'Tỉnh / TP'],
+      ['district', 'Quận / Huyện'],
+      ['brand', 'Nhãn hiệu / Hãng SX'],
+      ['model', 'Số loại / Model'],
+      ['manufacture_year', 'Năm sản xuất'],
+      ['origin', 'Xuất xứ'],
+      ['condition_pct', 'CLCL (%)'],
+      ['specs', 'Thông số kỹ thuật'],
+      ['advantages', 'Lợi thế'],
+      ['disadvantages', 'Bất lợi'],
+      ['contact_info', 'Liên hệ'],
+      ['notes', 'Ghi chú']
+    ]
+  }
+};
+
+function getSheet_(cat) {
+  const cfg = SCHEMA[cat] || SCHEMA.bds;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(cfg.sheet);
+  if (!sheet) sheet = ss.insertSheet(cfg.sheet);
+  if (sheet.getLastRow() === 0) {
+    const headers = cfg.map.map(p =&gt; p[1]);
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#1e3a5f').setFontColor('#ffffff');
+  }
+  return { sheet, cfg };
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function parseDateToIso_(v) {
+  if (!v) return '';
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  return s;
+}
+
+function formatIsoToVnDate_(s) {
+  if (!s) return '';
+  const m = String(s).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[3].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + m[1];
+  return String(s);
+}
+
+function toNum_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  if (typeof v === 'number') return isNaN(v) ? null : v;
+  const n = Number(String(v).replace(/[^\d.-]/g, ''));
+  return isNaN(n) ? null : n;
+}
+
+function readSheet_(cat) {
+  const { sheet, cfg } = getSheet_(cat);
+  const values = sheet.getDataRange().getValues();
+  if (values.length &lt;= 1) return [];
+  const hdr = values[0].map(h =&gt; String(h || '').trim());
+  const headerToKey = {};
+  cfg.map.forEach(([k, label]) =&gt; { headerToKey[label] = k; headerToKey[k] = k; });
+
+  const out = [];
+  for (let i = 1; i &lt; values.length; i++) {
+    const row = values[i];
+    if (!row[0] &amp;&amp; !row[3]) continue;
+    const obj = { category: cat };
+    for (let c = 0; c &lt; hdr.length; c++) {
+      const k = headerToKey[hdr[c]];
+      if (!k) continue;
+      const raw = row[c];
+      if (k === 'category') { obj[k] = cat; continue; }
+      if (k === 'survey_date') { obj[k] = parseDateToIso_(raw); continue; }
+      if (k === 'unit_price') {
+        const n = toNum_(raw);
+        obj[k] = n !== null ? (n &lt; 100000 ? Math.round(n * 1e6) : n) : null;
+      } else if (k === 'price' || k === 'building_value') {
+        const n = toNum_(raw);
+        if (cat === 'bds') obj[k] = n !== null ? (n &lt; 100000 ? Math.round(n * 1e9) : n) : null;
+        else obj[k] = n !== null ? (n &lt; 1000000 ? Math.round(n * 1e6) : n) : null;
+      } else if (k === 'new_price_ref') {
+        const n = toNum_(raw);
+        obj[k] = n !== null ? (n &lt; 1000000 ? Math.round(n * 1e6) : n) : null;
+      } else if (['land_area', 'floor_area', 'frontage', 'road_width', 'lat', 'lng', 'manufacture_year'].includes(k)) {
+        obj[k] = toNum_(raw);
+      } else if (k === 'condition_pct') {
+        const n = toNum_(raw);
+        obj[k] = n !== null ? (n + '%') : (raw ? String(raw).trim() : null);
+      } else {
+        obj[k] = (raw === '' || raw === undefined) ? null : String(raw).trim();
+      }
+    }
+    out.push(obj);
+  }
+  return out;
+}
+
+function nextId_(values, prefix) {
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+  const base = prefix + '-' + today + '-';
+  let maxSeq = 0;
+  for (let i = 1; i &lt; values.length; i++) {
+    const id = String(values[i][0] || '');
+    if (id.startsWith(base)) {
+      const seq = parseInt(id.slice(base.length), 10);
+      if (seq &gt; maxSeq) maxSeq = seq;
+    }
+  }
+  return base + String(maxSeq + 1).padStart(3, '0');
+}
+
+function formatCellForSheet_(cat, k, v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (k === 'category') return cat === 'bds' ? 'BĐS' : 'Động sản';
+  if (k === 'survey_date') return formatIsoToVnDate_(v);
+  if (k === 'unit_price') { const n = Number(v); return isNaN(n) ? '' : +(n / 1e6).toFixed(2); }
+  if (k === 'price' || k === 'building_value') {
+    const n = Number(v);
+    if (isNaN(n)) return '';
+    return cat === 'bds' ? +(n / 1e9).toFixed(3) : +(n / 1e6).toFixed(2);
+  }
+  if (k === 'new_price_ref') { const n = Number(v); return isNaN(n) ? '' : +(n / 1e6).toFixed(2); }
+  if (k === 'condition_pct') { const n = toNum_(v); return n !== null ? n : ''; }
+  return v;
+}
+
+function upsertOne_(record) {
+  const cat = record.category === 'dong_san' ? 'dong_san' : 'bds';
+  const { sheet, cfg } = getSheet_(cat);
+  const values = sheet.getDataRange().getValues();
+  const hdr = values[0].map(h =&gt; String(h || '').trim());
+  const headerToKey = {};
+  cfg.map.forEach(([k, label]) =&gt; { headerToKey[label] = k; headerToKey[k] = k; });
+
+  if (!record.id || String(record.id).length &gt; 24) record.id = nextId_(values, cfg.prefix);
+  const rowData = hdr.map(h =&gt; {
+    const k = headerToKey[h];
+    return k ? formatCellForSheet_(cat, k, record[k]) : '';
+  });
+
+  for (let i = 1; i &lt; values.length; i++) {
+    if (String(values[i][0]) === String(record.id)) {
+      sheet.getRange(i + 1, 1, 1, hdr.length).setValues([rowData]);
+      return record.id;
+    }
+  }
+  sheet.appendRow(rowData);
+  return record.id;
+}
+
+function deleteOne_(id, cat) {
+  const cats = cat ? [cat] : ['bds', 'dong_san'];
+  cats.forEach(c =&gt; {
+    const { sheet } = getSheet_(c);
+    const values = sheet.getDataRange().getValues();
+    for (let i = values.length - 1; i &gt;= 1; i--) {
+      if (String(values[i][0]) === String(id)) {
+        sheet.deleteRow(i + 1);
+        return;
+      }
+    }
+  });
+}
+
+function doGet(e) {
+  try {
+    const token = e &amp;&amp; e.parameter ? e.parameter.token : '';
+    if (SECRET_TOKEN &amp;&amp; String(token) !== String(SECRET_TOKEN)) return jsonOut_({ ok: false, error: 'Sai mã bảo mật.' });
+    return jsonOut_({ ok: true, data: [...readSheet_('bds'), ...readSheet_('dong_san')] });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err) });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const body = JSON.parse((e &amp;&amp; e.postData &amp;&amp; e.postData.contents) || '{}');
+    if (SECRET_TOKEN &amp;&amp; String(body.token || '') !== String(SECRET_TOKEN)) return jsonOut_({ ok: false, error: 'Sai mã bảo mật.' });
+    if (body.action === 'upsert' &amp;&amp; body.record) { const id = upsertOne_(body.record); return jsonOut_({ ok: true, id }); }
+    if (body.action === 'bulk_upsert' &amp;&amp; Array.isArray(body.records)) { body.records.forEach(upsertOne_); return jsonOut_({ ok: true }); }
+    if (body.action === 'delete' &amp;&amp; body.id) { deleteOne_(body.id, body.category); return jsonOut_({ ok: true }); }
+    return jsonOut_({ ok: false, error: 'Action không hợp lệ.' });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Selection Bar (Copy Zalo/Word & Compare) -->
+  <div id="selectionBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex flex-wrap items-center gap-3 text-xs sm:text-sm max-w-[95vw]">
+    <span class="font-semibold">Đã chọn <span id="selectionCount" class="text-emerald-400">0</span> tài sản</span>
+    <div class="flex items-center gap-2">
+      <button id="btnOpenCompare" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold transition inline-flex items-center gap-1">
+        <i data-lucide="columns-2" class="w-3.5 h-3.5"></i> So sánh nhanh
+      </button>
+      <button id="btnCopySummary" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold transition inline-flex items-center gap-1">
+        <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i> Copy Zalo / Word
+      </button>
+      <button id="btnClearSelection" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition">Bỏ chọn</button>
+    </div>
+  </div>
+
+  <!-- Modal: Side-by-Side Comparison -->
+  <div id="modalCompare" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Đối chiếu nhanh các tài sản đã chọn</h2>
+        <div class="flex items-center gap-2">
+          <button id="btnCopyFromCompare" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1">
+            <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i> Copy tóm tắt
+          </button>
+          <button id="btnCloseCompare" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div id="compareBody" class="p-5 overflow-auto custom-scrollbar"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Delete Confirmation -->
+  <div id="modalDelete" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Xác nhận xóa bản ghi</h3>
+          <p id="deleteTargetName" class="text-xs text-slate-600 mt-1">Bạn có chắc muốn xóa tài sản này?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelDelete" type="button" class="px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Hủy</button>
+        <button id="btnConfirmDelete" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700">Xóa vĩnh viễn</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'kho_gia_tai_san_records_v4';
+      const GAS_CFG_KEY = 'kho_gia_tai_san_gas_cfg_v2';
+
+      const SUB_TYPES = {
+        bds: ['Nhà phố', 'Đất ở', 'Căn hộ chung cư', 'Đất KCN / Nhà xưởng', 'Đất nông nghiệp', 'Đất hỗn hợp', 'Khác'],
+        dong_san: ['Ô tô con', 'Xe tải / Đầu kéo / Rơ-moóc', 'Máy công trình', 'Dây chuyền sản xuất', 'Máy móc thiết bị', 'Tàu / Sà lan', 'Khác']
+      };
+
+      const FACTORS_BY_GROUP = {
+        bds_land: {
+          adv: ['Góc 2 mặt tiền', 'Nở hậu', 'Vuông vức', 'Hẻm thông', 'Kinh doanh sầm uất', 'Gần chợ/trường/TTTM', 'View thoáng/công viên', 'Đất trống sạch'],
+          dis: ['Tóp hậu / Hình xấu', 'Đâm hẻm / Ngã ba', 'Hẻm cụt', 'Dính lộ giới / Quy hoạch', 'Mặt tiền nhỏ (<3.5m)', 'Ngập nước', 'Gần trụ điện / Nghĩa trang', 'Chưa hoàn công / Pháp lý yếu']
+        },
+        bds_apt: {
+          adv: ['Căn góc', 'View sông / Công viên / Thoáng', 'Tầng đẹp (tầng trung)', 'Nội thất cao cấp', 'Đã có sổ hồng', 'Tiện ích & CĐT uy tín'],
+          dis: ['Gần phòng rác / Thang máy', 'Tầng thấp ồn / Bụi', 'Hướng Tây nắng gắt', 'View chắn / Nghĩa trang', 'Chưa ra sổ / Chậm sổ', 'Phí quản lý cao / Quỹ bảo trì yếu']
+        },
+        ds_vehicle: {
+          adv: ['Nguyên bản / Zin', 'ODO thấp', 'Bảo dưỡng hãng đầy đủ', 'Đủ hồ sơ / Đăng kiểm', 'Thương hiệu thanh khoản cao', 'Lốp/phụ tùng mới'],
+          dis: ['Đã đại tu máy / Hộp số', 'Ngập nước / Va chạm', 'Hao mòn cao / Chạy dịch vụ', 'Hư hỏng cần sửa chữa', 'Thiếu giấy tờ', 'Kén khách / Thanh khoản chậm']
+        },
+        ds_machine: {
+          adv: ['Đồng bộ nguyên bản', 'Ít giờ hoạt động', 'Công nghệ hiện đại / Tiết kiệm điện', 'Đủ CO/CQ / Tờ khai HQ', 'Phụ tùng dễ thay thế', 'Đang vận hành ổn định'],
+          dis: ['Ngừng hoạt động lâu / Đắp chiếu', 'Đã đại tu / Thay thế không đồng bộ', 'Lạc hậu công nghệ', 'Thiếu chứng từ nguồn gốc', 'Chi phí tháo dỡ / Di dời cao', 'Hư hỏng cần sửa chữa']
+        },
+        ds_vessel: {
+          adv: ['Vỏ thép dày / Mới lên đà', 'Máy chính nguyên bản', 'Đủ đăng kiểm còn hạn', 'Khai thác tốt / Thanh khoản cao'],
+          dis: ['Gỉ sét / Hao mòn vỏ cao', 'Hết hạn đăng kiểm', 'Máy yếu / Hao nhiên liệu', 'Hư hỏng cần sửa chữa']
+        }
+      };
+
+      const DS_SPEC_TEMPLATES = {
+        'Ô tô con': ['ODO (km)', 'Động cơ / Nhiên liệu', 'Hộp số'],
+        'Xe tải / Đầu kéo / Rơ-moóc': ['Công suất (HP)', 'Tải trọng / Sức kéo', 'ODO (km)', 'Loại cầu / Thùng'],
+        'Máy công trình': ['Công suất', 'Số giờ hoạt động', 'Dung tích gầu / Tải nâng'],
+        'Dây chuyền sản xuất': ['Công suất thiết kế', 'Số cụm máy chính', 'Tự động hóa', 'Nguồn điện / Tiêu hao'],
+        'Máy móc thiết bị': ['Công suất', 'Thông số kỹ thuật chính', 'Tình trạng vận hành'],
+        'Tàu / Sà lan': ['Trọng tải (DWT)', 'Công suất máy chính', 'Kích thước (D×R×C)', 'Cấp đăng kiểm'],
+        'Khác': ['Công suất / Quy cách', 'Tình trạng vận hành']
+      };
+
+      function getFactorGroup(cat, subType) {
+        if (cat === 'bds') return subType === 'Căn hộ chung cư' ? 'bds_apt' : 'bds_land';
+        if (subType === 'Ô tô con' || subType === 'Xe tải / Đầu kéo / Rơ-moóc') return 'ds_vehicle';
+        if (subType === 'Tàu / Sà lan' || subType === 'Tàu thuyền / Sà lan') return 'ds_vessel';
+        return 'ds_machine';
+      }
+
+      const SAMPLE_DATA = [
+        {
+          id: '11111111-1111-4111-8111-111111111101', category: 'bds', sub_type: 'Nhà phố',
+          title: 'Nhà phố 4 tầng HXH Nguyễn Thị Minh Khai', price: 18500000000, building_value: 1700000000, unit_price: 233333333,
+          price_type: 'Thông tin thị trường - Giá giao dịch', survey_date: '2026-12-08', province: 'TP. Hồ Chí Minh', district: 'Quận 3',
+          street: 'Nguyễn Thị Minh Khai', position: 'Hẻm xe hơi', land_type: 'Đất ở đô thị (ODT)', land_area: 72, floor_area: 260, frontage: 4.5, road_width: 6,
+          legal_status: 'Sổ hồng lâu dài', lat: 10.7768, lng: 106.6915,
+          advantages: 'Vuông vức, Hẻm thông, Gần chợ/trường/TTTM', disadvantages: '',
+          contact_info: 'Anh Tuấn MG Q.3 - 0909.123.xxx', notes: 'Đơn giá đất thuần đã trừ CTXD ~1,7 tỷ.'
+        },
+        {
+          id: '11111111-1111-4111-8111-111111111102', category: 'bds', sub_type: 'Nhà phố',
+          title: 'Nhà mặt tiền Điện Biên Phủ gần Hàng Xanh', price: 24800000000, building_value: 800000000, unit_price: 300000000,
+          price_type: 'Kết quả TĐG', survey_date: '2026-11-28', province: 'TP. Hồ Chí Minh', district: 'Bình Thạnh',
+          street: 'Điện Biên Phủ', position: 'Mặt tiền', land_type: 'Đất ở', land_area: 80, floor_area: 220, frontage: 4.2, road_width: 30,
+          legal_status: 'Sổ hồng / Sổ đỏ', lat: 10.8019, lng: 106.7118,
+          advantages: 'Kinh doanh sầm uất, Vuông vức', disadvantages: 'Dính lộ giới / Quy hoạch',
+          contact_info: '', notes: 'Dính lộ giới mở rộng 2m phía trước.'
+        },
+        {
+          id: '11111111-1111-4111-8111-111111111110', category: 'bds', sub_type: 'Căn hộ chung cư',
+          title: 'Căn hộ 2PN Vinhomes Central Park — Tháp Park 5', price: 6240000000, building_value: null, unit_price: 80000000,
+          price_type: 'Thông tin thị trường - Giá giao dịch', survey_date: '2026-12-06', province: 'TP. Hồ Chí Minh', district: 'Bình Thạnh',
+          street: 'Vinhomes Central Park', position: 'Tầng trung', land_type: 'Căn hộ chung cư', land_area: null, floor_area: 78,
+          apt_layout: '2PN - 2WC', apt_view: 'Đông Nam | View công viên | Đầy đủ nội thất', legal_status: 'Sổ hồng lâu dài', lat: 10.7945, lng: 106.7218,
+          advantages: 'Căn góc, View sông / Công viên / Thoáng, Đã có sổ hồng', disadvantages: '',
+          contact_info: 'Chị Lan sale Vinhomes - 0903.xxx.xxx', notes: 'Giao dịch công chứng T12/2026, đơn giá 80 tr/m² thông thủy.'
+        },
+        {
+          id: '11111111-1111-4111-8111-111111111103', category: 'bds', sub_type: 'Đất hỗn hợp',
+          title: 'Thửa đất hỗn hợp ODT + CLN đường Cộng Hòa', price: 11200000000, building_value: 0, unit_price: 110000000,
+          price_type: 'Kết quả TĐG', survey_date: '2026-12-02', province: 'TP. Hồ Chí Minh', district: 'Tân Bình',
+          street: 'Cộng Hòa', position: 'Hẻm nhỏ / Khác', land_type: 'Đất ở đô thị (ODT)', land_area: 180,
+          land_breakdown: 'ODT: 80m² @ 110 tr/m² | CLN: 100m² @ 24 tr/m²', floor_area: 0, frontage: 5.5, road_width: 3.5,
+          legal_status: 'Sổ hồng lâu dài', lat: 10.8025, lng: 106.6485,
+          advantages: 'Đất trống sạch', disadvantages: 'Hẻm cụt',
+          contact_info: '', notes: '1 thửa 2 loại đất: 80 m² ODT (110 tr/m²) + 100 m² CLN (24 tr/m²).'
+        },
+        {
+          id: '11111111-1111-4111-8111-111111111104', category: 'dong_san', sub_type: 'Xe tải / Đầu kéo / Rơ-moóc',
+          title: 'Xe đầu kéo Howo A7 420HP cầu dầu đời 2021', price: 780000000, new_price_ref: 1250000000,
+          price_type: 'Thông tin thị trường - Giá chào', survey_date: '2026-12-05', province: 'Bình Dương', district: 'TP. Dĩ An',
+          brand: 'CNHTC (Howo)', model: 'A7 420HP', manufacture_year: 2021, origin: 'Trung Quốc', condition_pct: '78%',
+          specs: 'Công suất (HP): 420HP | Tải trọng / Sức kéo: 38 tấn | Loại cầu / Thùng: Cầu dầu 12 số',
+          advantages: 'Đủ hồ sơ / Đăng kiểm, Thương hiệu thanh khoản cao', disadvantages: 'Hao mòn cao / Chạy dịch vụ',
+          contact_info: 'Bãi xe QL1K - 0918.xxx.xxx', notes: 'Chưa gồm rơ-moóc.'
+        },
+        {
+          id: '11111111-1111-4111-8111-111111111105', category: 'dong_san', sub_type: 'Máy công trình',
+          title: 'Máy xúc đào bánh xích Komatsu PC200-8', price: 1150000000, new_price_ref: 3200000000,
+          price_type: 'Kết quả TĐG', survey_date: '2026-11-20', province: 'Đồng Nai', district: 'Biên Hòa',
+          brand: 'Komatsu', model: 'PC200-8', manufacture_year: 2016, origin: 'Nhật Bản', condition_pct: '75%',
+          specs: 'Công suất: 148HP | Số giờ hoạt động: 6.800 giờ | Dung tích gầu / Tải nâng: 0.8 m³',
+          advantages: 'Đồng bộ nguyên bản, Đủ CO/CQ / Tờ khai HQ, Đang vận hành ổn định', disadvantages: '',
+          contact_info: '', notes: 'Hàng nhập Nhật nguyên chiếc.'
+        },
+        {
+          id: '11111111-1111-4111-8111-111111111111', category: 'dong_san', sub_type: 'Dây chuyền sản xuất',
+          title: 'Dây chuyền chiết rót đóng chai PET tự động 3.000 chai/giờ', price: 2450000000, new_price_ref: 3500000000,
+          price_type: 'Kết quả TĐG', survey_date: '2026-11-25', province: 'Long An', district: 'Đức Hòa',
+          brand: 'Newamstar', model: 'CGF 18-18-6', manufacture_year: 2020, origin: 'Trung Quốc', condition_pct: '80%',
+          specs: 'Công suất thiết kế: 3.000 chai/giờ | Số cụm máy chính: 4 cụm (rửa-chiết-đóng nắp-co màng) | Tự động hóa: PLC hoàn toàn',
+          advantages: 'Đồng bộ nguyên bản, Đang vận hành ổn định, Phụ tùng dễ thay thế', disadvantages: 'Chi phí tháo dỡ / Di dời cao',
+          contact_info: '', notes: 'Định giá tại chỗ đang vận hành trong nhà xưởng.'
+        },
+        {
+          id: '11111111-1111-4111-8111-111111111106', category: 'dong_san', sub_type: 'Ô tô con',
+          title: 'Mercedes-Benz C250 Exclusive (W205) 2018', price: 860000000,
+          price_type: 'Thông tin thị trường - Giá giao dịch', survey_date: '2026-12-01', province: 'TP. Hồ Chí Minh', district: 'Quận 7',
+          brand: 'Mercedes-Benz', model: 'C250 W205', manufacture_year: 2018, origin: 'Việt Nam', condition_pct: '82%',
+          specs: 'ODO (km): 68.000 km | Động cơ / Nhiên liệu: 2.0L Turbo Xăng | Hộp số: 9G-Tronic',
+          advantages: 'Nguyên bản / Zin, Bảo dưỡng hãng đầy đủ', disadvantages: '',
+          contact_info: 'Salon Nguyễn Văn Linh - 0938.xxx.xxx', notes: 'Xe nguyên bản không ngập nước.'
+        }
+      ];
+
+      let state = {
+        assets: [],
+        activeWorkspace: 'bds',
+        bdsSubView: 'map',
+        dsSubView: 'table',
+        isSplitMap: true,
+        isMapAddMode: false,
+        pendingRecord: null,
+        deleteId: null,
+        deleteCat: null,
+        gasUrl: '',
+        gasToken: '',
+        isCloud: false,
+        selectedAdv: new Set(),
+        selectedDis: new Set(),
+        selectedIds: new Set(),
+        map: null,
+        mapTileLayer: null,
+        isSatellite: false,
+        mapMarkersLayer: null,
+        mapRadiusLayer: null,
+        mapCenter: null,
+        mapRadiusKm: 2,
+        markerById: {},
+        chartDsScatter: null
+      };
+
+      // Helpers
+      function safeGetStorage(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSetStorage(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function safeRemoveStorage(k) { try { localStorage.removeItem(k); } catch (e) {} }
+      function generateUUID() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+          const r = Math.random() * 16 | 0;
+          return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+      }
+      function escapeHtml(s) {
+        if (s === null || s === undefined) return '';
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function formatPriceShort(v) {
+        const n = Number(v);
+        if (!isFinite(n) || n <= 0) return '—';
+        if (n >= 1e9) return (n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ';
+        if (n >= 1e6) return (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' triệu';
+        return n.toLocaleString('vi-VN') + ' đ';
+      }
+      function formatUnitPrice(v) {
+        const n = Number(v);
+        if (!isFinite(n) || n <= 0) return '';
+        return (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr/m²';
+      }
+      function formatShortMonth(d) {
+        if (!d || d.length < 7) return '—';
+        const p = String(d).split('-');
+        return p.length >= 2 ? `T${parseInt(p[1], 10)}/${p[0]}` : d;
+      }
+      function monthsOld(d) {
+        if (!d) return 0;
+        const dt = new Date(d);
+        if (isNaN(dt.getTime())) return 0;
+        return (Date.now() - dt.getTime()) / (1000 * 60 * 60 * 24 * 30.4375);
+      }
+      function splitTags(s) {
+        return s ? String(s).split(',').map(x => x.trim()).filter(Boolean) : [];
+      }
+      function normalizePriceType(pt) {
+        if (!pt) return 'Kết quả TĐG';
+        const s = String(pt).trim();
+        if (s.includes('Chào') || s.includes('chào') || s.includes('Báo giá')) return 'Thông tin thị trường - Giá chào';
+        if (s.includes('Giao dịch') || s.includes('giao dịch') || s.includes('thị trường')) return 'Thông tin thị trường - Giá giao dịch';
+        return 'Kết quả TĐG';
+      }
+      function priceTypeBadgeHtml(pt) {
+        const n = normalizePriceType(pt);
+        if (n === 'Kết quả TĐG') return '<span class="inline-block px-2 py-0.5 text-[11px] font-medium rounded bg-indigo-50 text-indigo-700 border border-indigo-100">Kết quả TĐG</span>';
+        if (n === 'Thông tin thị trường - Giá giao dịch') return '<span class="inline-block px-2 py-0.5 text-[11px] font-medium rounded bg-teal-50 text-teal-700 border border-teal-100">TT · Giá giao dịch</span>';
+        return '<span class="inline-block px-2 py-0.5 text-[11px] font-medium rounded bg-amber-50 text-amber-800 border border-amber-200">TT · Giá chào</span>';
+      }
+      function parseLandBreakdown(str) {
+        if (!str) return { rows: [], lumpSum: false };
+        const lumpSum = str.includes('(Trọn lô)');
+        const clean = str.replace(/\(Trọn lô\)/g, '').trim();
+        const rows = clean.split('|').map(part => {
+          const m = part.trim().match(/^([^:]+):\s*([\d.,]+)\s*m[²2]?(?:\s*@\s*([\d.,]+))?/i);
+          if (m) return { type: m[1].trim(), area: m[2].replace(',', '.'), unit: m[3] ? m[3].replace(',', '.') : '' };
+          return null;
+        }).filter(Boolean);
+        return { rows, lumpSum };
+      }
+      function parseSpecsString(str) {
+        if (!str) return [];
+        return String(str).split('|').map(part => {
+          const idx = part.indexOf(':');
+          if (idx > 0) return { k: part.slice(0, idx).trim(), v: part.slice(idx + 1).trim() };
+          return { k: 'Thông số', v: part.trim() };
+        }).filter(x => x.k || x.v);
+      }
+      function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+      function showToast(msg, type) {
+        const c = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const bg = type === 'error' ? 'bg-rose-600' : (type === 'success' ? 'bg-emerald-600' : 'bg-slate-900');
+        el.className = `${bg} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto transition-opacity duration-300`;
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 3200);
+      }
+
+      // Data Layer
+      function loadLocalData() {
+        const raw = safeGetStorage(STORAGE_KEY);
+        if (raw) { try { const p = JSON.parse(raw); if (Array.isArray(p)) return p; } catch (e) {} }
+        safeSetStorage(STORAGE_KEY, JSON.stringify(SAMPLE_DATA));
+        return SAMPLE_DATA.slice();
+      }
+      function saveLocalData(arr) { safeSetStorage(STORAGE_KEY, JSON.stringify(arr)); }
+
+      async function gasPost(payload) {
+        const res = await fetch(state.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ ...payload, token: state.gasToken })
+        });
+        const json = await res.json();
+        if (!json || !json.ok) throw new Error((json && json.error) || 'Lỗi phản hồi Apps Script.');
+        return json;
+      }
+
+      async function connectGoogleSheets(url, token, silent) {
+        const cleanUrl = url.trim();
+        const cleanToken = (token || '').trim();
+        if (!cleanUrl.startsWith('https://script.google.com/')) {
+          document.getElementById('sheetsStatusMsg').textContent = 'URL phải bắt đầu bằng https://script.google.com/macros/s/.../exec';
+          if (!silent) showToast('URL Apps Script không hợp lệ.', 'error');
+          return false;
+        }
+        try {
+          const res = await fetch(cleanUrl + (cleanUrl.includes('?') ? '&' : '?') + 'action=list&token=' + encodeURIComponent(cleanToken));
+          const json = await res.json();
+          if (!json || !json.ok) throw new Error((json && json.error) || 'Không đọc được dữ liệu.');
+          state.gasUrl = cleanUrl; state.gasToken = cleanToken; state.isCloud = true;
+          state.assets = Array.isArray(json.data) ? json.data : [];
+          safeSetStorage(GAS_CFG_KEY, JSON.stringify({ url: cleanUrl, token: cleanToken }));
+          updateConnectionBadge(true);
+          document.getElementById('sheetsStatusMsg').textContent = `Đã kết nối Google Sheets (${state.assets.length} bản ghi trên 2 sheet).`;
+          if (!silent) showToast('Đã kết nối Google Sheets!', 'success');
+          refreshAll();
+          return true;
+        } catch (err) {
+          state.gasUrl = ''; state.gasToken = ''; state.isCloud = false;
+          state.assets = loadLocalData();
+          updateConnectionBadge(false);
+          document.getElementById('sheetsStatusMsg').textContent = 'Lỗi kết nối: ' + (err && err.message ? err.message : 'Kiểm tra lại URL/Token.');
+          if (!silent) showToast('Không kết nối được Google Sheets.', 'error');
+          refreshAll();
+          return false;
+        }
+      }
+
+      function updateConnectionBadge(isCloud) {
+        const badge = document.getElementById('connectionBadge');
+        const syncBtn = document.getElementById('btnSyncNow');
+        if (isCloud) {
+          badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Google Sheets';
+          syncBtn.classList.remove('hidden');
+        } else {
+          badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Local Mode';
+          syncBtn.classList.add('hidden');
+        }
+      }
+
+      async function upsertRecord(record) {
+        if (state.isCloud && state.gasUrl) {
+          try { await gasPost({ action: 'upsert', record }); }
+          catch (err) { showToast('Lỗi lưu Google Sheets: ' + err.message, 'error'); return false; }
+        }
+        const idx = state.assets.findIndex(a => a.id === record.id);
+        if (idx >= 0) state.assets[idx] = record;
+        else state.assets.unshift(record);
+        if (!state.isCloud) saveLocalData(state.assets);
+        return true;
+      }
+
+      async function deleteRecord(id, cat) {
+        if (state.isCloud && state.gasUrl) {
+          try { await gasPost({ action: 'delete', id, category: cat }); }
+          catch (err) { showToast('Lỗi xóa Google Sheets: ' + err.message, 'error'); return false; }
+        }
+        state.assets = state.assets.filter(a => a.id !== id);
+        if (!state.isCloud) saveLocalData(state.assets);
+        return true;
+      }
+
+      // Filtering
+      function getFilteredBds() {
+        const q = document.getElementById('bdsSearch').value.trim().toLowerCase();
+        const sub = document.getElementById('bdsFilterSubType').value;
+        const dist = document.getElementById('bdsFilterDistrict').value;
+        const pos = document.getElementById('bdsFilterPosition').value;
+        const ptFilter = document.getElementById('bdsFilterPriceType').value;
+        const maxAge = parseInt(document.getElementById('bdsFilterAge').value, 10) || 0;
+
+        return state.assets.filter(a => {
+          if (a.category !== 'bds') return false;
+          if (sub && a.sub_type !== sub) return false;
+          if (dist && a.district !== dist) return false;
+          if (pos && a.position !== pos) return false;
+          if (ptFilter && normalizePriceType(a.price_type) !== ptFilter) return false;
+          if (maxAge > 0 && monthsOld(a.survey_date) > maxAge) return false;
+          if (q) {
+            const hay = [a.title, a.street, a.district, a.province, a.position, a.land_type, a.land_breakdown, a.apt_layout, a.apt_view, a.advantages, a.disadvantages, a.notes, a.contact_info].filter(Boolean).join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }).sort((a, b) => String(b.survey_date || '').localeCompare(String(a.survey_date || '')));
+      }
+
+      function getFilteredDs() {
+        const q = document.getElementById('dsSearch').value.trim().toLowerCase();
+        const sub = document.getElementById('dsFilterSubType').value;
+        const brand = document.getElementById('dsFilterBrand').value;
+        const yMin = parseInt(document.getElementById('dsFilterYearMin').value, 10);
+        const yMax = parseInt(document.getElementById('dsFilterYearMax').value, 10);
+        const ptFilter = document.getElementById('dsFilterPriceType').value;
+        const maxAge = parseInt(document.getElementById('dsFilterAge').value, 10) || 0;
+        const sort = document.getElementById('dsSort').value;
+
+        return state.assets.filter(a => {
+          if (a.category !== 'dong_san') return false;
+          if (sub && a.sub_type !== sub) return false;
+          if (brand && a.brand !== brand) return false;
+          if (!isNaN(yMin) && (Number(a.manufacture_year) || 0) < yMin) return false;
+          if (!isNaN(yMax) && (Number(a.manufacture_year) || 9999) > yMax) return false;
+          if (ptFilter && normalizePriceType(a.price_type) !== ptFilter) return false;
+          if (maxAge > 0 && monthsOld(a.survey_date) > maxAge) return false;
+          if (q) {
+            const hay = [a.title, a.sub_type, a.brand, a.model, a.origin, a.specs, a.advantages, a.disadvantages, a.notes, a.district, a.province, a.contact_info].filter(Boolean).join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }).sort((a, b) => {
+          if (sort === 'year_desc') return (Number(b.manufacture_year) || 0) - (Number(a.manufacture_year) || 0);
+          if (sort === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+          if (sort === 'price_asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+          return String(b.survey_date || '').localeCompare(String(a.survey_date || ''));
+        });
+      }
+
+      function populateDropdowns() {
+        const bdsSub = document.getElementById('bdsFilterSubType');
+        const prevBdsSub = bdsSub.value;
+        bdsSub.innerHTML = '<option value="">Mọi loại BĐS</option>' + SUB_TYPES.bds.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        bdsSub.value = prevBdsSub;
+
+        const bdsDist = document.getElementById('bdsFilterDistrict');
+        const prevDist = bdsDist.value;
+        const districts = Array.from(new Set(state.assets.filter(a => a.category === 'bds').map(a => a.district).filter(Boolean))).sort();
+        bdsDist.innerHTML = '<option value="">Mọi quận/huyện</option>' + districts.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+        if (districts.includes(prevDist)) bdsDist.value = prevDist;
+
+        const dsSub = document.getElementById('dsFilterSubType');
+        const prevDsSub = dsSub.value;
+        dsSub.innerHTML = '<option value="">Mọi loại Động sản</option>' + SUB_TYPES.dong_san.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        dsSub.value = prevDsSub;
+
+        const dsBrand = document.getElementById('dsFilterBrand');
+        const prevBrand = dsBrand.value;
+        const brands = Array.from(new Set(state.assets.filter(a => a.category === 'dong_san').map(a => a.brand).filter(Boolean))).sort();
+        dsBrand.innerHTML = '<option value="">Mọi hãng SX</option>' + brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+        if (brands.includes(prevBrand)) dsBrand.value = prevBrand;
+      }
+
+      // ==================== RENDER BĐS MAP & TABLE ====================
+      function initMapIfNeeded() {
+        if (state.map) return;
+        state.map = L.map('mapContainer').setView([10.788, 106.695], 13);
+        state.mapTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 18, attribution: 'Tiles &copy; Esri'
+        }).addTo(state.map);
+        state.mapMarkersLayer = L.layerGroup().addTo(state.map);
+        state.mapRadiusLayer = L.layerGroup().addTo(state.map);
+
+        state.map.on('click', function (e) {
+          const lat = e.latlng.lat, lng = e.latlng.lng;
+          if (state.isMapAddMode) {
+            toggleMapAddMode(false);
+            openAssetModal(null, false, `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+            return;
+          }
+          state.mapCenter = { lat, lng };
+          document.getElementById('mapCenterInput').value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          const rad = parseFloat(document.getElementById('mapRadiusSelect').value);
+          if (!rad || rad <= 0) { document.getElementById('mapRadiusSelect').value = '2'; state.mapRadiusKm = 2; }
+          else state.mapRadiusKm = rad;
+          renderBdsMap();
+        });
+      }
+
+      function toggleMapAddMode(forceVal) {
+        state.isMapAddMode = typeof forceVal === 'boolean' ? forceVal : !state.isMapAddMode;
+        const btn = document.getElementById('btnMapAddMode');
+        const banner = document.getElementById('mapAddBanner');
+        const mapEl = document.getElementById('mapContainer');
+        if (state.isMapAddMode) {
+          btn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-blue-600 text-white inline-flex items-center gap-1 transition';
+          banner.classList.remove('hidden');
+          mapEl.classList.add('leaflet-crosshair');
+        } else {
+          btn.className = 'px-2.5 py-1 text-xs font-semibold rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 inline-flex items-center gap-1 transition';
+          banner.classList.add('hidden');
+          mapEl.classList.remove('leaflet-crosshair');
+        }
+      }
+
+      function renderBdsMap() {
+        if (!state.map) return;
+        state.mapMarkersLayer.clearLayers();
+        state.mapRadiusLayer.clearLayers();
+        state.markerById = {};
+
+        const excludeDis = document.getElementById('bdsExcludeHeavyDis').checked;
+        const bdsWithCoords = getFilteredBds().filter(a => isFinite(Number(a.lat)) && isFinite(Number(a.lng)) && a.lat !== null && a.lng !== null);
+
+        let displayed = bdsWithCoords.map(a => ({
+          ...a,
+          _distKm: state.mapCenter ? haversineKm(state.mapCenter.lat, state.mapCenter.lng, Number(a.lat), Number(a.lng)) : null
+        }));
+
+        if (state.mapCenter && state.mapRadiusKm > 0) {
+          L.circle([state.mapCenter.lat, state.mapCenter.lng], {
+            radius: state.mapRadiusKm * 1000, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 0.1, weight: 2
+          }).addTo(state.mapRadiusLayer);
+          L.circleMarker([state.mapCenter.lat, state.mapCenter.lng], {
+            radius: 6, color: '#1d4ed8', fillColor: '#2563eb', fillOpacity: 1
+          }).bindTooltip('Điểm kiểm tra sơ bộ').addTo(state.mapRadiusLayer);
+          displayed = displayed.filter(a => a._distKm !== null && a._distKm <= state.mapRadiusKm).sort((a, b) => a._distKm - b._distKm);
+        }
+
+        displayed.forEach(item => {
+          const isApt = item.sub_type === 'Căn hộ chung cư';
+          const pinLabel = item.unit_price
+            ? (Number(item.unit_price) / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' tr/m²'
+            : formatPriceShort(item.price);
+          const hasDis = splitTags(item.disadvantages).length > 0;
+          const isStale = monthsOld(item.survey_date) > 12;
+          const lbCount = item.land_breakdown ? item.land_breakdown.split('|').filter(Boolean).length : 0;
+          const multiTag = lbCount > 1 ? `<span class="price-pin-multi">+${lbCount - 1}</span>` : '';
+          const pinColor = isApt ? 'price-pin-apt' : (item.position === 'Mặt tiền' ? 'price-pin-mt' : (item.position === 'Hẻm xe hơi' ? 'price-pin-hxh' : 'price-pin-hn'));
+          const icon = L.divIcon({ className: '', html: `<div class="price-pin ${pinColor} ${hasDis ? 'price-pin-warn' : ''} ${isStale ? 'price-pin-stale' : ''}">${escapeHtml(pinLabel)}${multiTag}</div>`, iconSize: [0, 0] });
+          const marker = L.marker([Number(item.lat), Number(item.lng)], { icon }).addTo(state.mapMarkersLayer);
+          state.markerById[item.id] = marker;
+
+          const advHtml = splitTags(item.advantages).map(t => `<span style="display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:1px 5px;border-radius:4px;font-size:10px;margin:2px 2px 0 0">+ ${escapeHtml(t)}</span>`).join('');
+          const disHtml = splitTags(item.disadvantages).map(t => `<span style="display:inline-block;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3;padding:1px 5px;border-radius:4px;font-size:10px;margin:2px 2px 0 0">− ${escapeHtml(t)}</span>`).join('');
+          const distStr = item._distKm !== null ? ` · <strong style="color:#2563eb">${item._distKm.toFixed(2)} km</strong>` : '';
+          const gmapsUrl = `https://www.google.com/maps?q=${encodeURIComponent(item.lat + ',' + item.lng)}`;
+
+          const aptArea = item.floor_area || item.land_area || '—';
+          const specSummary = isApt
+            ? `<strong>Chung cư (${escapeHtml(item.position || '')})</strong> · ${escapeHtml(item.apt_layout || '')} · ${aptArea} m²${item.apt_view ? ' · ' + escapeHtml(item.apt_view) : ''}`
+            : `<strong>${escapeHtml(item.position || '')}</strong> · ${escapeHtml(item.land_type || '')} · Đất ${item.land_area || '—'} m² · MT ${item.frontage || '—'}m · Đường ${item.road_width || '—'}m${item.land_breakdown ? '<br/><span style="color:#1e40af;font-weight:600">Cơ cấu: ' + escapeHtml(item.land_breakdown) + '</span>' : ''}`;
+
+          marker.bindPopup(`
+            <div style="min-width:230px;max-width:290px;line-height:1.4">
+              <div style="font-weight:700;font-size:13px;color:#0f172a">${escapeHtml(item.title)}</div>
+              <div style="font-size:11px;color:#64748b;margin-top:2px">${escapeHtml([item.street, item.district].filter(Boolean).join(', '))} · ${formatShortMonth(item.survey_date)}${distStr}</div>
+              <div style="font-size:14px;color:${isApt ? '#7c3aed' : '#1d4ed8'};font-weight:700;margin-top:5px">${item.unit_price ? formatUnitPrice(item.unit_price) : '—'} <span style="font-size:11px;font-weight:500;color:#475569">${item.price ? '(Tổng ' + formatPriceShort(item.price) + ')' : ''}</span></div>
+              <div style="font-size:11px;color:#334155;margin-top:3px">${specSummary}</div>
+              ${(advHtml || disHtml) ? `<div style="margin-top:4px">${advHtml}${disHtml}</div>` : ''}
+              ${item.notes ? `<div style="font-size:11px;color:#475569;margin-top:4px;font-style:italic">${escapeHtml(item.notes)}</div>` : ''}
+              ${item.price_type !== 'Kết quả TĐG' && item.contact_info ? `<div style="font-size:11px;color:#92400e;margin-top:4px">LH: ${escapeHtml(item.contact_info)}</div>` : ''}
+              <div style="margin-top:6px;padding-top:5px;border-top:1px solid #e2e8f0">
+                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#2563eb;font-weight:600;text-decoration:none">Mở Google Maps ↗</a>
+              </div>
+            </div>
+          `);
+        });
+
+        const forAvg = excludeDis ? displayed.filter(a => splitTags(a.disadvantages).length === 0) : displayed;
+        const calcAvg = arr => {
+          const vals = arr.map(a => Number(a.unit_price)).filter(v => isFinite(v) && v > 0);
+          return vals.length ? formatUnitPrice(vals.reduce((s, v) => s + v, 0) / vals.length) : '—';
+        };
+        const mtArr = forAvg.filter(a => a.sub_type !== 'Căn hộ chung cư' && a.position === 'Mặt tiền');
+        const hemArr = forAvg.filter(a => a.sub_type !== 'Căn hộ chung cư' && a.position !== 'Mặt tiền');
+        const aptArr = forAvg.filter(a => a.sub_type === 'Căn hộ chung cư');
+
+        document.getElementById('mapSummaryCount').textContent = `${displayed.length} điểm`;
+        document.getElementById('mapSummaryHint').textContent = state.mapCenter && state.mapRadiusKm > 0
+          ? `Bán kính ${state.mapRadiusKm} km${excludeDis ? ' (loại điểm bất lợi khỏi TB)' : ''}`
+          : `Toàn bộ điểm BĐS có tọa độ${excludeDis ? ' (loại điểm bất lợi khỏi TB)' : ''}`;
+
+        document.getElementById('mapPositionBreakdown').innerHTML = `
+          <div class="p-2 rounded-lg bg-blue-50 border border-blue-100">
+            <div class="text-[10px] font-semibold text-blue-700 uppercase">Mặt tiền (${mtArr.length})</div>
+            <div class="text-xs font-bold text-blue-900 mt-0.5">${calcAvg(mtArr)}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+            <div class="text-[10px] font-semibold text-emerald-700 uppercase">Trong hẻm (${hemArr.length})</div>
+            <div class="text-xs font-bold text-emerald-900 mt-0.5">${calcAvg(hemArr)}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-violet-50 border border-violet-100">
+            <div class="text-[10px] font-semibold text-violet-700 uppercase">Chung cư (${aptArr.length})</div>
+            <div class="text-xs font-bold text-violet-900 mt-0.5">${calcAvg(aptArr)}</div>
+          </div>
+        `;
+
+        const listEl = document.getElementById('mapAssetList');
+        if (!displayed.length) {
+          listEl.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">Không có điểm BĐS nào trong phạm vi này.</div>';
+          return;
+        }
+
+        listEl.innerHTML = displayed.map(item => {
+          const isApt = item.sub_type === 'Căn hộ chung cư';
+          const adv = splitTags(item.advantages).map(t => `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px]">+${escapeHtml(t)}</span>`).join('');
+          const dis = splitTags(item.disadvantages).map(t => `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px]">−${escapeHtml(t)}</span>`).join('');
+          const badgeClass = isApt ? 'bg-violet-600 text-white' : (item.position === 'Mặt tiền' ? 'bg-blue-700 text-white' : (item.position === 'Hẻm xe hơi' ? 'bg-emerald-700 text-white' : 'bg-orange-700 text-white'));
+          const badgeText = isApt ? `Chung cư · ${item.position || ''}` : (item.position || '');
+          const aptArea = item.floor_area || item.land_area || '—';
+          const isStaleCard = monthsOld(item.survey_date) > 12;
+          const checked = state.selectedIds.has(item.id) ? 'checked' : '';
+          const subLine = isApt
+            ? `${escapeHtml(item.apt_layout || '')} · ${aptArea} m²${item.apt_view ? ' · ' + escapeHtml(item.apt_view) : ''}`
+            : `Đất ${item.land_area || '—'} m² · MT ${item.frontage || '—'}m · Đường ${item.road_width || '—'}m`;
+          return `
+            <div class="p-2.5 hover:bg-slate-50 rounded-lg cursor-pointer transition map-side-card ${checked ? 'bg-blue-50/50 ring-1 ring-blue-300' : ''}" data-id="${escapeHtml(item.id)}" data-lat="${item.lat}" data-lng="${item.lng}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2 min-w-0">
+                  <input type="checkbox" class="select-asset-cb mt-0.5 rounded border-slate-300 text-blue-600 cursor-pointer shrink-0" data-select-id="${escapeHtml(item.id)}" ${checked} />
+                  <div class="text-xs font-semibold text-slate-900 leading-snug">${escapeHtml(item.title)}</div>
+                </div>
+                ${item._distKm !== null ? `<span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded shrink-0">${item._distKm.toFixed(2)} km</span>` : ''}
+              </div>
+              <div class="flex items-center justify-between mt-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${badgeClass}">${escapeHtml(badgeText)}</span>
+                  <span class="text-[11px] text-slate-500">${formatShortMonth(item.survey_date)}</span>
+                  ${isStaleCard ? '<span class="text-[10px] font-semibold px-1 rounded bg-rose-100 text-rose-700">&gt;12T</span>' : ''}
+                </div>
+                <span class="text-sm font-bold ${isApt ? 'text-violet-700' : 'text-blue-700'}">${formatUnitPrice(item.unit_price) || formatPriceShort(item.price)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">${subLine}</div>
+              ${item.land_breakdown ? `<div class="text-[11px] font-medium text-blue-800 bg-blue-50/80 rounded px-1.5 py-0.5 mt-1">${escapeHtml(item.land_breakdown)}</div>` : ''}
+              ${(adv || dis) ? `<div class="mt-1.5 flex flex-wrap gap-1">${adv}${dis}</div>` : ''}
+              <div class="mt-2 flex items-center justify-end gap-2 border-t border-slate-100 pt-1.5">
+                <button type="button" data-card-action="edit" data-id="${escapeHtml(item.id)}" class="text-[11px] text-slate-500 hover:text-slate-900 font-medium">Sửa</button>
+                <button type="button" data-card-action="delete" data-id="${escapeHtml(item.id)}" class="text-[11px] text-rose-500 hover:text-rose-700 font-medium">Xóa</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderBdsTable() {
+        const rows = getFilteredBds();
+        const tbody = document.getElementById('bdsTableBody');
+        const empty = document.getElementById('bdsEmptyState');
+        if (!rows.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+
+        tbody.innerHTML = rows.map(item => {
+          const isApt = item.sub_type === 'Căn hộ chung cư';
+          const adv = splitTags(item.advantages).map(t => `<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200">+ ${escapeHtml(t)}</span>`).join('');
+          const dis = splitTags(item.disadvantages).map(t => `<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] bg-rose-50 text-rose-700 border border-rose-200">− ${escapeHtml(t)}</span>`).join('');
+          const posBadge = isApt ? 'bg-violet-600 text-white' : (item.position === 'Mặt tiền' ? 'bg-blue-700 text-white' : (item.position === 'Hẻm xe hơi' ? 'bg-emerald-700 text-white' : 'bg-orange-700 text-white'));
+          const isTdg = item.price_type === 'Kết quả TĐG';
+          const stale = monthsOld(item.survey_date) > 12 ? '<span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">&gt;1 năm</span>' : '';
+
+          const aptArea = item.floor_area || item.land_area || '—';
+          const checked = state.selectedIds.has(item.id) ? 'checked' : '';
+          const specsCol = isApt
+            ? `<div><strong>${escapeHtml(item.apt_layout || 'Căn hộ')}</strong> · ${aptArea} m² thông thủy</div>
+               <div class="mt-0.5">${escapeHtml(item.apt_view || '')}</div>
+               <div class="mt-0.5 text-slate-400">${escapeHtml(item.legal_status || '')}</div>`
+            : `<div><strong>${escapeHtml(item.land_type || 'Đất ở')}</strong> · ${item.land_area || '—'} m²</div>
+               ${item.land_breakdown ? `<div class="mt-0.5 text-[11px] font-medium text-blue-700">${escapeHtml(item.land_breakdown)}</div>` : ''}
+               <div class="mt-0.5">MT ${item.frontage || '—'}m · Đường ${item.road_width || '—'}m</div>
+               <div class="mt-0.5 text-slate-400">${escapeHtml(item.legal_status || '')}</div>`;
+
+          return `
+            <tr class="hover:bg-slate-50/80 ${checked ? 'bg-blue-50/40' : ''}">
+              <td class="py-3 px-4 align-top max-w-md">
+                <div class="flex items-start gap-2">
+                  <input type="checkbox" class="select-asset-cb mt-1 rounded border-slate-300 text-blue-600 cursor-pointer shrink-0" data-select-id="${escapeHtml(item.id)}" ${checked} />
+                  <div class="font-semibold text-slate-900">${escapeHtml(item.title)}</div>
+                </div>
+                ${(adv || dis) ? `<div class="flex flex-wrap gap-1 mt-1">${adv}${dis}</div>` : ''}
+                ${item.notes ? `<div class="text-xs text-slate-400 mt-1">${escapeHtml(item.notes)}</div>` : ''}
+              </td>
+              <td class="py-3 px-4 align-top whitespace-nowrap">
+                <span class="inline-flex px-2 py-0.5 text-[11px] font-semibold rounded ${posBadge}">${escapeHtml(isApt ? 'Chung cư · ' + (item.position || '') : (item.position || ''))}</span>
+                <div class="text-xs font-medium text-slate-700 mt-1">${escapeHtml(item.street || '—')}</div>
+                <div class="text-xs text-slate-500">${escapeHtml([item.district, item.province].filter(Boolean).join(', '))}</div>
+              </td>
+              <td class="py-3 px-4 align-top whitespace-nowrap text-xs text-slate-600">${specsCol}</td>
+              <td class="py-3 px-4 align-top text-right whitespace-nowrap">
+                <div class="font-bold ${isApt ? 'text-violet-700' : 'text-blue-700'} text-base">${formatUnitPrice(item.unit_price) || '—'}</div>
+                <div class="text-xs text-slate-500">${item.price ? formatPriceShort(item.price) : ''}</div>
+                ${!isApt && item.building_value > 0 ? `<div class="text-[11px] text-slate-400">Trừ CTXD ${formatPriceShort(item.building_value)}</div>` : ''}
+              </td>
+              <td class="py-3 px-4 align-top whitespace-nowrap">
+                ${priceTypeBadgeHtml(item.price_type)}
+                <div class="text-xs font-medium text-slate-700 mt-1">${formatShortMonth(item.survey_date)}${stale}</div>
+                ${!isTdg && item.contact_info ? `<div class="text-xs text-slate-500 mt-0.5 max-w-[150px] truncate">${escapeHtml(item.contact_info)}</div>` : ''}
+              </td>
+              <td class="py-3 px-4 align-top text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" data-action="edit" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Sửa"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                  <button type="button" data-action="clone" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Nhân bản"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                  <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600" title="Xóa"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // ==================== RENDER ĐỘNG SẢN ====================
+      function renderDsWorkspace() {
+        const rows = getFilteredDs();
+        document.getElementById('dsKpiCount').textContent = rows.length.toLocaleString('vi-VN');
+        const prices = rows.map(r => Number(r.price)).filter(v => isFinite(v) && v > 0).sort((a, b) => a - b);
+        document.getElementById('dsKpiAvg').textContent = prices.length ? formatPriceShort(prices.reduce((s, v) => s + v, 0) / prices.length) : '—';
+        document.getElementById('dsKpiRange').textContent = prices.length ? `${formatPriceShort(prices[0])} – ${formatPriceShort(prices[prices.length - 1])}` : '—';
+
+        const groups = {};
+        rows.forEach(r => {
+          const key = [r.brand, r.model].filter(Boolean).join(' ') || r.sub_type || 'Khác';
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(r);
+        });
+        const modelKeys = Object.keys(groups);
+        document.getElementById('dsKpiModels').textContent = modelKeys.length;
+
+        document.getElementById('dsModelCards').innerHTML = modelKeys.slice(0, 8).map(key => {
+          const arr = groups[key];
+          const pArr = arr.map(x => Number(x.price)).filter(v => isFinite(v) && v > 0).sort((a, b) => a - b);
+          const yArr = arr.map(x => Number(x.manufacture_year)).filter(v => isFinite(v) && v > 0).sort((a, b) => a - b);
+          const yearStr = yArr.length ? (yArr[0] === yArr[yArr.length - 1] ? `Đời ${yArr[0]}` : `Đời ${yArr[0]}–${yArr[yArr.length - 1]}`) : '—';
+          const priceStr = pArr.length ? (pArr.length === 1 ? formatPriceShort(pArr[0]) : `${formatPriceShort(pArr[0])} – ${formatPriceShort(pArr[pArr.length - 1])}`) : '—';
+          return `
+            <button type="button" data-model-filter="${escapeHtml(key)}" class="text-left bg-white hover:border-emerald-400 rounded-xl border border-slate-200 p-3 transition shadow-2xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(key)}</span>
+                <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${arr.length}</span>
+              </div>
+              <div class="text-sm font-bold text-emerald-700 mt-1">${priceStr}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(arr[0].sub_type || '')} · ${yearStr}</div>
+            </button>
+          `;
+        }).join('');
+
+        const tbody = document.getElementById('dsTableBody');
+        const empty = document.getElementById('dsEmptyState');
+        if (!rows.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); }
+        else {
+          empty.classList.add('hidden');
+          tbody.innerHTML = rows.map(item => {
+            const adv = splitTags(item.advantages).map(t => `<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200">+ ${escapeHtml(t)}</span>`).join('');
+            const dis = splitTags(item.disadvantages).map(t => `<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] bg-rose-50 text-rose-700 border border-rose-200">− ${escapeHtml(t)}</span>`).join('');
+            const isTdg = item.price_type === 'Kết quả TĐG';
+            const stale = monthsOld(item.survey_date) > 12 ? '<span class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">&gt;1 năm</span>' : '';
+            const specPills = parseSpecsString(item.specs).map(s =>
+              `<div class="text-xs"><span class="text-slate-400">${escapeHtml(s.k)}:</span> <span class="text-slate-700 font-medium">${escapeHtml(s.v)}</span></div>`
+            ).join('');
+
+            const checked = state.selectedIds.has(item.id) ? 'checked' : '';
+            const pctNew = (Number(item.new_price_ref) > 0 && Number(item.price) > 0)
+              ? Math.round((Number(item.price) / Number(item.new_price_ref)) * 100)
+              : null;
+            return `
+              <tr class="hover:bg-slate-50/80 ${checked ? 'bg-emerald-50/40' : ''}">
+                <td class="py-3 px-4 align-top max-w-md">
+                  <div class="flex items-start gap-2">
+                    <input type="checkbox" class="select-asset-cb mt-1 rounded border-slate-300 text-emerald-600 cursor-pointer shrink-0" data-select-id="${escapeHtml(item.id)}" ${checked} />
+                    <div class="font-semibold text-slate-900">${escapeHtml(item.title)}</div>
+                  </div>
+                  ${(adv || dis) ? `<div class="flex flex-wrap gap-1 mt-1">${adv}${dis}</div>` : ''}
+                  ${item.notes ? `<div class="text-xs text-slate-400 mt-1">${escapeHtml(item.notes)}</div>` : ''}
+                </td>
+                <td class="py-3 px-4 align-top whitespace-nowrap text-xs">
+                  <span class="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">${escapeHtml(item.sub_type)}</span>
+                  <div class="font-semibold text-slate-800 mt-1">${escapeHtml([item.brand, item.model].filter(Boolean).join(' · ') || '—')}</div>
+                  <div class="text-slate-500 mt-0.5">SX ${item.manufacture_year || '—'} · ${escapeHtml(item.origin || '—')}</div>
+                </td>
+                <td class="py-3 px-4 align-top max-w-xs space-y-0.5">
+                  <div class="text-xs font-semibold text-emerald-700">CLCL: ${escapeHtml(item.condition_pct || '—')}</div>
+                  ${specPills || '<div class="text-xs text-slate-400">—</div>'}
+                  <div class="text-[11px] text-slate-400 pt-0.5">${escapeHtml([item.district, item.province].filter(Boolean).join(', '))}</div>
+                </td>
+                <td class="py-3 px-4 align-top text-right whitespace-nowrap">
+                  <div class="font-bold text-slate-900 text-base">${formatPriceShort(item.price)}</div>
+                  ${pctNew !== null ? `<div class="text-[11px] font-semibold text-emerald-700 mt-0.5">= ${pctNew}% giá mới (${formatPriceShort(item.new_price_ref)})</div>` : ''}
+                </td>
+                <td class="py-3 px-4 align-top whitespace-nowrap">
+                  ${priceTypeBadgeHtml(item.price_type)}
+                  <div class="text-xs font-medium text-slate-700 mt-1">${formatShortMonth(item.survey_date)}${stale}</div>
+                  ${!isTdg && item.contact_info ? `<div class="text-xs text-slate-500 mt-0.5 max-w-[150px] truncate">${escapeHtml(item.contact_info)}</div>` : ''}
+                </td>
+                <td class="py-3 px-4 align-top text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    <button type="button" data-action="edit" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900" title="Sửa"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                    <button type="button" data-action="clone" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Nhân bản"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                    <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600" title="Xóa"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        if (state.dsSubView === 'chart' && typeof Chart !== 'undefined') {
+          const normalPts = [], disPts = [];
+          rows.forEach(r => {
+            const y = Number(r.manufacture_year), p = Number(r.price) / 1e6;
+            if (!isFinite(y) || y < 1980 || !isFinite(p) || p <= 0) return;
+            const pt = { x: y, y: +p.toFixed(1), label: `${r.title} (${formatPriceShort(r.price)})` };
+            if (splitTags(r.disadvantages).length > 0) disPts.push(pt); else normalPts.push(pt);
+          });
+          const ctx = document.getElementById('chartDsScatter').getContext('2d');
+          if (state.chartDsScatter) state.chartDsScatter.destroy();
+          state.chartDsScatter = new Chart(ctx, {
+            type: 'scatter',
+            data: {
+              datasets: [
+                { label: 'Bình thường / Có lợi thế', data: normalPts, backgroundColor: '#059669', pointRadius: 7 },
+                { label: 'Có bất lợi / Lỗi', data: disPts, backgroundColor: '#e11d48', pointRadius: 7 }
+              ]
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              plugins: { tooltip: { callbacks: { label: c => c.raw.label } } },
+              scales: {
+                x: { title: { display: true, text: 'Năm sản xuất' }, ticks: { stepSize: 1 } },
+                y: { title: { display: true, text: 'Giá trị (triệu VNĐ)' }, beginAtZero: true }
+              }
+            }
+          });
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // Main Refresh
+      function refreshAll() {
+        populateDropdowns();
+        document.getElementById('countBadgeBds').textContent = state.assets.filter(a => a.category === 'bds').length;
+        document.getElementById('countBadgeDs').textContent = state.assets.filter(a => a.category === 'dong_san').length;
+
+        const wsBds = document.getElementById('workspaceBds');
+        const wsDs = document.getElementById('workspaceDs');
+
+        if (state.activeWorkspace === 'bds') {
+          wsBds.classList.remove('hidden'); wsDs.classList.add('hidden');
+          document.getElementById('bdsMapSection').classList.toggle('hidden', state.bdsSubView !== 'map');
+          document.getElementById('bdsTableSection').classList.toggle('hidden', state.bdsSubView !== 'table');
+          if (state.bdsSubView === 'map') {
+            initMapIfNeeded();
+            setTimeout(() => { state.map.invalidateSize(); renderBdsMap(); }, 60);
+          } else renderBdsTable();
+        } else {
+          wsBds.classList.add('hidden'); wsDs.classList.remove('hidden');
+          document.getElementById('dsTableSection').classList.toggle('hidden', state.dsSubView !== 'table');
+          document.getElementById('dsChartSection').classList.toggle('hidden', state.dsSubView !== 'chart');
+          renderDsWorkspace();
+        }
+      }
+
+      // ==================== MULTI-LAND-TYPE & SELECTION / COMPARE ====================
+      function renderLandBreakdownRows(rows) {
+        const box = document.getElementById('landBreakdownContainer');
+        box.innerHTML = '';
+        (rows || []).forEach(r => appendLandRow(r.type, r.area, r.unit));
+      }
+
+      function appendLandRow(type, area, unit) {
+        const box = document.getElementById('landBreakdownContainer');
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 land-row';
+        row.innerHTML = `
+          <input type="text" class="land-type-in w-2/5 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" placeholder="Loại đất (VD: ODT, CLN)" value="${escapeHtml(type || '')}" />
+          <input type="number" step="0.1" min="0" class="land-area-in w-1/4 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" placeholder="DT (m²)" value="${escapeHtml(area || '')}" />
+          <input type="number" step="0.1" min="0" class="land-unit-in flex-1 px-2 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" placeholder="Đơn giá (tr/m²)" value="${escapeHtml(unit || '')}" />
+          <button type="button" class="btn-del-land p-1 text-slate-400 hover:text-rose-600" title="Xóa dòng">&times;</button>
+        `;
+        row.querySelector('.btn-del-land').addEventListener('click', () => { row.remove(); syncFromLandBreakdown(); });
+        row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', syncFromLandBreakdown));
+        box.appendChild(row);
+      }
+
+      function syncFromLandBreakdown() {
+        const rows = document.querySelectorAll('#landBreakdownContainer .land-row');
+        if (!rows.length) return;
+        let totalArea = 0, firstUnit = null;
+        rows.forEach((r, idx) => {
+          const a = parseFloat(r.querySelector('.land-area-in').value) || 0;
+          const u = parseFloat(r.querySelector('.land-unit-in').value) || 0;
+          totalArea += a;
+          if (idx === 0 && u > 0) firstUnit = u;
+        });
+        if (totalArea > 0) document.getElementById('fieldLandArea').value = +totalArea.toFixed(1);
+        if (firstUnit && !document.getElementById('fieldLandLumpSum').checked) {
+          document.getElementById('fieldUnitPriceMil').value = firstUnit;
+          updatePricePreview('unit');
+        }
+      }
+
+      function collectLandBreakdownString() {
+        const rows = document.querySelectorAll('#landBreakdownContainer .land-row');
+        const lump = document.getElementById('fieldLandLumpSum').checked;
+        const parts = [];
+        rows.forEach(r => {
+          const t = r.querySelector('.land-type-in').value.trim();
+          const a = r.querySelector('.land-area-in').value.trim();
+          const u = r.querySelector('.land-unit-in').value.trim();
+          if (t && a) parts.push((!lump && u) ? `${t}: ${a}m² @ ${u} tr/m²` : `${t}: ${a}m²`);
+        });
+        if (!parts.length) return null;
+        return parts.join(' | ') + (lump ? ' (Trọn lô)' : '');
+      }
+
+      function updateSelectionBar() {
+        const bar = document.getElementById('selectionBar');
+        const n = state.selectedIds.size;
+        document.getElementById('selectionCount').textContent = n;
+        bar.classList.toggle('hidden', n === 0);
+      }
+
+      function buildSummaryText(items) {
+        if (!items.length) return '';
+        const isBds = items[0].category === 'bds';
+        const lines = [`TÓM TẮT ĐỐI CHIẾU GIÁ SƠ BỘ (${items.length} TÀI SẢN ${isBds ? 'BĐS' : 'ĐỘNG SẢN'}):`];
+        if (isBds) {
+          const units = items.map(x => Number(x.unit_price)).filter(v => isFinite(v) && v > 0);
+          if (units.length) {
+            const min = Math.min(...units), max = Math.max(...units), avg = units.reduce((s, v) => s + v, 0) / units.length;
+            lines.push(`Khoảng đơn giá: ${formatUnitPrice(min)} – ${formatUnitPrice(max)} | Bình quân: ${formatUnitPrice(avg)}`);
+          }
+        } else {
+          const ps = items.map(x => Number(x.price)).filter(v => isFinite(v) && v > 0);
+          if (ps.length) {
+            const min = Math.min(...ps), max = Math.max(...ps), avg = ps.reduce((s, v) => s + v, 0) / ps.length;
+            lines.push(`Khoảng giá: ${formatPriceShort(min)} – ${formatPriceShort(max)} | Bình quân: ${formatPriceShort(avg)}`);
+          }
+        }
+        lines.push('');
+        items.forEach((it, i) => {
+          if (it.category === 'bds') {
+            const isApt = it.sub_type === 'Căn hộ chung cư';
+            const area = isApt ? (it.floor_area || it.land_area || '—') : (it.land_area || '—');
+            const core = isApt
+              ? `${it.apt_layout || 'Căn hộ'}, ${area} m², ${it.position || ''}`
+              : `${it.position || ''}, ${it.land_type || ''}, DT ${area} m², MT ${it.frontage || '—'}m, đường ${it.road_width || '—'}m${it.land_breakdown ? ' (' + it.land_breakdown + ')' : ''}`;
+            lines.push(`${i + 1}. ${it.title} — ${formatUnitPrice(it.unit_price) || formatPriceShort(it.price)}${it.price ? ' (Tổng ' + formatPriceShort(it.price) + ')' : ''}`);
+            lines.push(`   - Vị trí & thông số: ${[it.street, it.district, it.province].filter(Boolean).join(', ')} | ${core}`);
+          } else {
+            const pct = (Number(it.new_price_ref) > 0 && Number(it.price) > 0) ? ` (~${Math.round(Number(it.price) / Number(it.new_price_ref) * 100)}% giá mới)` : '';
+            lines.push(`${i + 1}. ${it.title} — ${formatPriceShort(it.price)}${pct}`);
+            lines.push(`   - Hãng/Đời: ${[it.brand, it.model, it.manufacture_year ? 'SX ' + it.manufacture_year : '', it.origin, it.condition_pct ? 'CLCL ' + it.condition_pct : ''].filter(Boolean).join(' · ')}`);
+            if (it.specs) lines.push(`   - Thông số: ${it.specs}`);
+          }
+          const factors = [it.advantages ? '+ Lợi thế: ' + it.advantages : '', it.disadvantages ? '- Bất lợi: ' + it.disadvantages : ''].filter(Boolean).join(' | ');
+          if (factors) lines.push(`   - ${factors}`);
+          lines.push(`   - Nguồn: ${normalizePriceType(it.price_type)} (${formatShortMonth(it.survey_date)})`);
+        });
+        return lines.join('\n');
+      }
+
+      function copyTextSafe(text, toastMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(toastMsg, 'success')).catch(() => {
+            const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); showToast(toastMsg, 'success'); } catch (e) {}
+            ta.remove();
+          });
+        } else {
+          const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); showToast(toastMsg, 'success'); } catch (e) {}
+          ta.remove();
+        }
+      }
+
+      function openCompareModal() {
+        const items = state.assets.filter(a => state.selectedIds.has(a.id));
+        if (!items.length) return;
+        const body = document.getElementById('compareBody');
+        const cols = items.map(it => {
+          const isBds = it.category === 'bds';
+          const isApt = it.sub_type === 'Căn hộ chung cư';
+          const mainPrice = isBds ? (formatUnitPrice(it.unit_price) || formatPriceShort(it.price)) : formatPriceShort(it.price);
+          const subPrice = isBds
+            ? (it.price ? 'Tổng ' + formatPriceShort(it.price) : '—')
+            : (Number(it.new_price_ref) > 0 ? `= ${Math.round(Number(it.price) / Number(it.new_price_ref) * 100)}% giá mới (${formatPriceShort(it.new_price_ref)})` : '—');
+          const specs = isBds
+            ? (isApt
+                ? `<div>${escapeHtml(it.apt_layout || '')} · ${it.floor_area || it.land_area || '—'} m²</div><div>${escapeHtml(it.position || '')} · ${escapeHtml(it.apt_view || '')}</div>`
+                : `<div>${escapeHtml(it.position || '')} · ${escapeHtml(it.land_type || '')} · ${it.land_area || '—'} m²</div><div>MT ${it.frontage || '—'}m · Đường ${it.road_width || '—'}m</div>${it.land_breakdown ? '<div class="text-blue-700 font-medium mt-1">' + escapeHtml(it.land_breakdown) + '</div>' : ''}`)
+            : `<div>${escapeHtml([it.brand, it.model].filter(Boolean).join(' · '))} · SX ${it.manufacture_year || '—'}</div><div>CLCL: ${escapeHtml(it.condition_pct || '—')} · ${escapeHtml(it.origin || '—')}</div><div class="mt-1 text-slate-600">${escapeHtml(it.specs || '')}</div>`;
+          return `
+            <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2.5 text-xs">
+              <div class="font-bold text-slate-900 text-sm leading-snug">${escapeHtml(it.title)}</div>
+              <div class="text-slate-500">${escapeHtml([it.street, it.district, it.province].filter(Boolean).join(', '))}</div>
+              <div class="p-2.5 rounded-lg bg-white border border-slate-200">
+                <div class="text-base font-bold ${isBds ? (isApt ? 'text-violet-700' : 'text-blue-700') : 'text-emerald-700'}">${mainPrice}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${subPrice}</div>
+              </div>
+              <div class="space-y-1">${specs}</div>
+              ${it.advantages ? `<div class="text-emerald-700"><strong>+ Lợi thế:</strong> ${escapeHtml(it.advantages)}</div>` : ''}
+              ${it.disadvantages ? `<div class="text-rose-700"><strong>− Bất lợi:</strong> ${escapeHtml(it.disadvantages)}</div>` : ''}
+              <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+                ${priceTypeBadgeHtml(it.price_type)}
+                <span class="text-slate-500">${formatShortMonth(it.survey_date)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+        body.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(items.length, 3)} gap-3">${cols}</div>`;
+        document.getElementById('modalCompare').classList.remove('hidden');
+      }
+
+      // ==================== DYNAMIC FORM LOGIC ====================
+      function renderDynamicSpecRows(pairs) {
+        const box = document.getElementById('dynamicSpecsContainer');
+        box.innerHTML = '';
+        const list = pairs && pairs.length ? pairs : [{ k: '', v: '' }];
+        list.forEach(p => appendSpecRow(p.k, p.v));
+      }
+
+      function appendSpecRow(k, v) {
+        const box = document.getElementById('dynamicSpecsContainer');
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 spec-row';
+        row.innerHTML = `
+          <input type="text" class="spec-key w-2/5 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" placeholder="Tên thông số (VD: Công suất)" value="${escapeHtml(k || '')}" />
+          <input type="text" class="spec-val flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" placeholder="Giá trị (VD: 500 kW)" value="${escapeHtml(v || '')}" />
+          <button type="button" class="btn-del-spec p-1 text-slate-400 hover:text-rose-600" title="Xóa dòng">&times;</button>
+        `;
+        row.querySelector('.btn-del-spec').addEventListener('click', () => row.remove());
+        box.appendChild(row);
+      }
+
+      function collectSpecsString() {
+        const rows = document.querySelectorAll('#dynamicSpecsContainer .spec-row');
+        const out = [];
+        rows.forEach(r => {
+          const k = r.querySelector('.spec-key').value.trim();
+          const v = r.querySelector('.spec-val').value.trim();
+          if (v) out.push(k ? `${k}: ${v}` : v);
+        });
+        return out.join(' | ');
+      }
+
+      function renderFactorChips() {
+        const cat = document.getElementById('fieldCategory').value;
+        const sub = document.getElementById('fieldSubType').value;
+        const grp = FACTORS_BY_GROUP[getFactorGroup(cat, sub)];
+
+        document.getElementById('chipsAdvantages').innerHTML = grp.adv.map(tag =>
+          `<button type="button" data-chip-type="adv" data-tag="${escapeHtml(tag)}" class="chip-btn ${state.selectedAdv.has(tag) ? 'chip-adv-active' : ''}">+ ${escapeHtml(tag)}</button>`
+        ).join('');
+        document.getElementById('chipsDisadvantages').innerHTML = grp.dis.map(tag =>
+          `<button type="button" data-chip-type="dis" data-tag="${escapeHtml(tag)}" class="chip-btn ${state.selectedDis.has(tag) ? 'chip-dis-active' : ''}">− ${escapeHtml(tag)}</button>`
+        ).join('');
+      }
+
+      function syncSubTypeUI(autoFillSpecs) {
+        const cat = document.getElementById('fieldCategory').value;
+        const sub = document.getElementById('fieldSubType').value;
+        const isBds = cat === 'bds';
+        const isApt = isBds && sub === 'Căn hộ chung cư';
+
+        document.getElementById('groupBdsLandFields').classList.toggle('hidden', !isBds || isApt);
+        document.getElementById('groupBdsAptFields').classList.toggle('hidden', !isApt);
+        document.getElementById('groupBdsGps').classList.toggle('hidden', !isBds);
+        document.getElementById('groupDsFields').classList.toggle('hidden', isBds);
+        document.getElementById('groupStreetField').classList.toggle('hidden', !isBds);
+
+        if (isBds) {
+          document.getElementById('labelStreetField').textContent = isApt ? 'Tên dự án / Tòa nhà *' : 'Tuyến đường / Khu dân cư';
+          document.getElementById('fieldStreet').placeholder = isApt ? 'VD: Vinhomes Central Park, Masteri Thảo Điền' : 'VD: Nguyễn Thị Minh Khai';
+        } else if (autoFillSpecs) {
+          const tpl = DS_SPEC_TEMPLATES[sub] || DS_SPEC_TEMPLATES['Động sản khác'];
+          renderDynamicSpecRows(tpl.map(k => ({ k, v: '' })));
+        }
+        renderFactorChips();
+        updatePricePreview();
+      }
+
+      function toggleContactVisibility() {
+        document.getElementById('groupContactField').classList.toggle('hidden', document.getElementById('fieldPriceType').value === 'Kết quả TĐG');
+      }
+
+      function setFormCategory(cat, autoFillSpecs) {
+        document.getElementById('fieldCategory').value = cat;
+        const isBds = cat === 'bds';
+        document.getElementById('btnCatBds').className = isBds ? 'py-2 text-sm font-semibold rounded-lg bg-white text-blue-700 shadow-xs transition' : 'py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('btnCatDs').className = !isBds ? 'py-2 text-sm font-semibold rounded-lg bg-white text-emerald-700 shadow-xs transition' : 'py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('fieldSubType').innerHTML = SUB_TYPES[cat].map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        syncSubTypeUI(autoFillSpecs);
+      }
+
+      function updatePricePreview(src) {
+        const cat = document.getElementById('fieldCategory').value;
+        const sub = document.getElementById('fieldSubType').value;
+        if (cat === 'bds' && sub === 'Căn hộ chung cư') {
+          const total = parseFloat(document.getElementById('fieldAptPrice').value) || 0;
+          const area = parseFloat(document.getElementById('fieldAptArea').value) || 0;
+          const uInput = document.getElementById('fieldAptUnitMil');
+          if (src !== 'unit' && total > 0 && area > 0) uInput.value = +(total / area / 1e6).toFixed(1);
+          const u = parseFloat(uInput.value);
+          document.getElementById('aptUnitPriceBadge').textContent = u > 0 ? u.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr/m²' : '— tr/m²';
+        } else if (cat === 'bds') {
+          const total = parseFloat(document.getElementById('fieldPriceBds').value) || 0;
+          const bld = parseFloat(document.getElementById('fieldBuildingValue').value) || 0;
+          const area = parseFloat(document.getElementById('fieldLandArea').value) || 0;
+          const uInput = document.getElementById('fieldUnitPriceMil');
+          if (src !== 'unit' && total > 0 && area > 0) uInput.value = +(Math.max(0, total - bld) / area / 1e6).toFixed(1);
+          const u = parseFloat(uInput.value);
+          document.getElementById('unitPriceBadge').textContent = u > 0 ? u.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr/m²' : '— tr/m²';
+        } else {
+          const p = parseFloat(document.getElementById('fieldPriceDs').value) || 0;
+          const ref = parseFloat(document.getElementById('fieldNewPriceRef').value) || 0;
+          const pctStr = (p > 0 && ref > 0) ? ` (${Math.round(p / ref * 100)}% giá mới)` : '';
+          document.getElementById('priceDsPreview').textContent = p > 0 ? (formatPriceShort(p) + pctStr) : '—';
+        }
+      }
+
+      function openAssetModal(item, isClone, prefillCoords) {
+        document.getElementById('assetForm').reset();
+        document.getElementById('dupWarningBox').classList.add('hidden');
+        state.pendingRecord = null;
+        state.selectedAdv = new Set();
+        state.selectedDis = new Set();
+        const today = new Date().toISOString().slice(0, 10);
+
+        if (item) {
+          document.getElementById('modalAssetTitle').textContent = isClone ? 'Nhân bản tài sản' : 'Chỉnh sửa tài sản';
+          document.getElementById('fieldId').value = isClone ? '' : item.id;
+          splitTags(item.advantages).forEach(t => state.selectedAdv.add(t));
+          splitTags(item.disadvantages).forEach(t => state.selectedDis.add(t));
+          setFormCategory(item.category || 'bds', false);
+          document.getElementById('fieldSubType').value = item.sub_type || SUB_TYPES[item.category || 'bds'][0];
+          syncSubTypeUI(false);
+
+          document.getElementById('fieldTitle').value = isClone ? item.title + ' (Bản sao)' : (item.title || '');
+          document.getElementById('fieldPriceType').value = normalizePriceType(item.price_type);
+          document.getElementById('fieldSurveyDate').value = item.survey_date || today;
+          document.getElementById('fieldProvince').value = item.province || '';
+          document.getElementById('fieldDistrict').value = item.district || '';
+          document.getElementById('fieldStreet').value = item.street || '';
+          document.getElementById('fieldContact').value = item.contact_info || '';
+          document.getElementById('fieldNotes').value = item.notes || '';
+
+          if ((item.category || 'bds') === 'bds') {
+            document.getElementById('fieldCoordsPaste').value = (item.lat && item.lng) ? `${item.lat}, ${item.lng}` : '';
+            if (item.sub_type === 'Căn hộ chung cư') {
+              document.getElementById('fieldAptUnitMil').value = item.unit_price ? +(Number(item.unit_price) / 1e6).toFixed(1) : '';
+              document.getElementById('fieldAptPrice').value = item.price || '';
+              document.getElementById('fieldAptArea').value = item.floor_area || item.land_area || '';
+              document.getElementById('fieldAptLayout').value = item.apt_layout || '';
+              document.getElementById('fieldAptFloor').value = item.position || 'Tầng trung';
+              document.getElementById('fieldAptView').value = item.apt_view || '';
+              document.getElementById('fieldAptFurnish').value = (item.apt_view && item.apt_view.includes('Đầy đủ')) ? 'Đầy đủ nội thất' : ((item.apt_view && item.apt_view.includes('thô')) ? 'Bàn giao thô' : 'Nội thất cơ bản');
+              document.getElementById('fieldAptLegal').value = item.legal_status || 'Sổ hồng lâu dài';
+            } else {
+              document.getElementById('fieldUnitPriceMil').value = item.unit_price ? +(Number(item.unit_price) / 1e6).toFixed(1) : '';
+              document.getElementById('fieldPriceBds').value = item.price || '';
+              document.getElementById('fieldBuildingValue').value = item.building_value || '';
+              document.getElementById('fieldPosition').value = item.position || 'Mặt tiền';
+              document.getElementById('fieldLandType').value = item.land_type || 'Đất ở đô thị (ODT)';
+              document.getElementById('fieldLandArea').value = item.land_area || '';
+              document.getElementById('fieldFloorArea').value = item.floor_area || '';
+              document.getElementById('fieldFrontage').value = item.frontage || '';
+              document.getElementById('fieldRoadWidth').value = item.road_width || '';
+              document.getElementById('fieldLegalStatus').value = item.legal_status || 'Sổ hồng lâu dài';
+              const parsedLb = parseLandBreakdown(item.land_breakdown);
+              document.getElementById('fieldLandLumpSum').checked = parsedLb.lumpSum;
+              renderLandBreakdownRows(parsedLb.rows);
+            }
+          } else {
+            document.getElementById('fieldPriceDs').value = item.price || '';
+            document.getElementById('fieldNewPriceRef').value = item.new_price_ref || '';
+            document.getElementById('fieldBrand').value = item.brand || '';
+            document.getElementById('fieldModel').value = item.model || '';
+            document.getElementById('fieldYear').value = item.manufacture_year || '';
+            document.getElementById('fieldOrigin').value = item.origin || '';
+            document.getElementById('fieldCondition').value = item.condition_pct || '';
+            const parsedSpecs = parseSpecsString(item.specs);
+            renderDynamicSpecRows(parsedSpecs.length ? parsedSpecs : (DS_SPEC_TEMPLATES[item.sub_type] || []).map(k => ({ k, v: '' })));
+          }
+        } else {
+          const cat = prefillCoords ? 'bds' : state.activeWorkspace;
+          document.getElementById('modalAssetTitle').textContent = 'Thêm tài sản đã kiểm chứng';
+          document.getElementById('fieldId').value = '';
+          setFormCategory(cat, true);
+          document.getElementById('fieldPriceType').value = 'Kết quả TĐG';
+          document.getElementById('fieldSurveyDate').value = today;
+          document.getElementById('fieldProvince').value = 'TP. Hồ Chí Minh';
+          document.getElementById('fieldLandLumpSum').checked = false;
+          renderLandBreakdownRows([]);
+          if (prefillCoords) document.getElementById('fieldCoordsPaste').value = prefillCoords;
+        }
+        toggleContactVisibility();
+        updatePricePreview('unit');
+        document.getElementById('modalAsset').classList.remove('hidden');
+      }
+
+      function parseCoords(str) {
+        if (!str) return { lat: null, lng: null };
+        const p = str.split(/[,\s]+/).map(s => parseFloat(s.trim())).filter(n => isFinite(n));
+        return (p.length >= 2 && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180) ? { lat: p[0], lng: p[1] } : { lat: null, lng: null };
+      }
+
+      function findDuplicate(rec, isNew) {
+        if (!isNew) return null;
+        if (rec.category === 'bds' && rec.lat && rec.lng && rec.sub_type !== 'Căn hộ chung cư') {
+          const near = state.assets.find(a => a.category === 'bds' && a.sub_type !== 'Căn hộ chung cư' && a.lat && a.lng && haversineKm(rec.lat, rec.lng, Number(a.lat), Number(a.lng)) < 0.02);
+          if (near) return `Điểm nhà đất "${near.title}" (${formatUnitPrice(near.unit_price)}) nằm cách đây dưới 20m.`;
+        }
+        if (rec.category === 'dong_san' && rec.brand && rec.model) {
+          const same = state.assets.find(a => a.category === 'dong_san' && a.brand === rec.brand && a.model === rec.model && a.manufacture_year === rec.manufacture_year && Number(a.price) === Number(rec.price));
+          if (same) return `Đã có "${same.title}" cùng hãng, model, đời ${same.manufacture_year} và giá ${formatPriceShort(same.price)}.`;
+        }
+        return null;
+      }
+
+      async function commitSave(record) {
+        const btn = document.getElementById('btnSubmitAsset');
+        btn.disabled = true; btn.textContent = 'Đang lưu...';
+        const ok = await upsertRecord(record);
+        btn.disabled = false; btn.textContent = 'Lưu bản ghi';
+        if (ok) {
+          document.getElementById('modalAsset').classList.add('hidden');
+          state.pendingRecord = null;
+          showToast(state.isCloud ? 'Đã lưu trực tiếp vào Google Sheets.' : 'Đã lưu bản ghi thành công.', 'success');
+          refreshAll();
+        }
+      }
+
+      function exportCsv() {
+        const isBds = state.activeWorkspace === 'bds';
+        const rows = isBds ? getFilteredBds() : getFilteredDs();
+        if (!rows.length) { showToast('Không có dữ liệu để xuất.', 'error'); return; }
+        const esc = v => '"' + (v === null || v === undefined ? '' : String(v)).replace(/"/g, '""') + '"';
+        let headers, lines;
+        if (isBds) {
+          headers = ['Phân loại', 'Tên BĐS', 'Đơn giá (VNĐ/m2)', 'Tổng giá (VNĐ)', 'CTXD (VNĐ)', 'Nguồn', 'Ngày', 'Tỉnh/TP', 'Quận/Huyện', 'Đường/Dự án', 'Vị trí/Tầng', 'Loại đất/Nội thất', 'DT đất/thông thủy', 'DT sàn', 'Mặt tiền', 'Đường rộng', 'Thiết kế CH', 'Hướng/View', 'Pháp lý', 'Lat', 'Lng', 'Lợi thế', 'Bất lợi', 'Liên hệ', 'Ghi chú'];
+          lines = [headers.map(esc).join(','), ...rows.map(r => [r.sub_type, r.title, r.unit_price, r.price, r.building_value, r.price_type, r.survey_date, r.province, r.district, r.street, r.position, r.land_type, r.land_area, r.floor_area, r.frontage, r.road_width, r.apt_layout, r.apt_view, r.legal_status, r.lat, r.lng, r.advantages, r.disadvantages, r.contact_info, r.notes].map(esc).join(','))];
+        } else {
+          headers = ['Phân loại', 'Tên Động sản', 'Giá trị (VNĐ)', 'Nguồn', 'Ngày', 'Tỉnh/TP', 'Quận/Huyện', 'Hãng SX', 'Model', 'Năm SX', 'Xuất xứ', 'Chất lượng', 'Thông số KT đa biến', 'Lợi thế', 'Bất lợi', 'Liên hệ', 'Ghi chú'];
+          lines = [headers.map(esc).join(','), ...rows.map(r => [r.sub_type, r.title, r.price, r.price_type, r.survey_date, r.province, r.district, r.brand, r.model, r.manufacture_year, r.origin, r.condition_pct, r.specs, r.advantages, r.disadvantages, r.contact_info, r.notes].map(esc).join(','))];
+        }
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url;
+        a.download = `${isBds ? 'Kho_BDS' : 'Kho_DongSan'}_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast(`Đã xuất ${rows.length} dòng ra Excel CSV.`, 'success');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.ws-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeWorkspace = btn.dataset.ws;
+          document.querySelectorAll('.ws-tab').forEach(b => {
+            const active = b.dataset.ws === state.activeWorkspace;
+            b.className = active
+              ? 'ws-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-xs transition inline-flex items-center gap-1.5'
+              : 'ws-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition inline-flex items-center gap-1.5';
+          });
+          refreshAll();
+        });
+      });
+
+      document.getElementById('bdsViewMapBtn').addEventListener('click', () => {
+        state.bdsSubView = 'map';
+        document.getElementById('bdsViewMapBtn').className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-blue-700 shadow-2xs inline-flex items-center gap-1';
+        document.getElementById('bdsViewTableBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1';
+        refreshAll();
+      });
+      document.getElementById('bdsViewTableBtn').addEventListener('click', () => {
+        state.bdsSubView = 'table';
+        document.getElementById('bdsViewTableBtn').className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-blue-700 shadow-2xs inline-flex items-center gap-1';
+        document.getElementById('bdsViewMapBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1';
+        refreshAll();
+      });
+
+      document.getElementById('dsViewTableBtn').addEventListener('click', () => {
+        state.dsSubView = 'table';
+        document.getElementById('dsViewTableBtn').className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-emerald-700 shadow-2xs inline-flex items-center gap-1';
+        document.getElementById('dsViewChartBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1';
+        refreshAll();
+      });
+      document.getElementById('dsViewChartBtn').addEventListener('click', () => {
+        state.dsSubView = 'chart';
+        document.getElementById('dsViewChartBtn').className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-emerald-700 shadow-2xs inline-flex items-center gap-1';
+        document.getElementById('dsViewTableBtn').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1';
+        refreshAll();
+      });
+
+      document.getElementById('btnToggleSplit').addEventListener('click', () => {
+        state.isSplitMap = !state.isSplitMap;
+        document.getElementById('bdsSidePane').classList.toggle('hidden', !state.isSplitMap);
+        document.getElementById('toggleSplitLabel').textContent = state.isSplitMap ? 'Full bản đồ' : 'Chia đôi (Hiện DS)';
+        if (state.map) setTimeout(() => state.map.invalidateSize(), 60);
+      });
+
+      document.getElementById('btnMapAddMode').addEventListener('click', () => toggleMapAddMode());
+      document.getElementById('btnCancelMapAdd').addEventListener('click', () => toggleMapAddMode(false));
+      document.getElementById('btnApplyMapCenter').addEventListener('click', () => {
+        const c = parseCoords(document.getElementById('mapCenterInput').value);
+        if (!c.lat || !c.lng) { showToast('Nhập tọa độ dạng: 10.7756, 106.7019', 'error'); return; }
+        state.mapCenter = c; state.mapRadiusKm = parseFloat(document.getElementById('mapRadiusSelect').value) || 2;
+        if (state.map) state.map.setView([c.lat, c.lng], 14);
+        renderBdsMap();
+      });
+      document.getElementById('mapRadiusSelect').addEventListener('change', e => { state.mapRadiusKm = parseFloat(e.target.value) || 0; renderBdsMap(); });
+      document.getElementById('btnClearRadius').addEventListener('click', () => { state.mapCenter = null; document.getElementById('mapCenterInput').value = ''; renderBdsMap(); });
+      document.getElementById('btnToggleTile').addEventListener('click', e => {
+        if (!state.map) return;
+        state.isSatellite = !state.isSatellite;
+        state.map.removeLayer(state.mapTileLayer);
+        const url = state.isSatellite
+          ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+          : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+        state.mapTileLayer = L.tileLayer(url, { maxZoom: 18, attribution: 'Tiles &copy; Esri' }).addTo(state.map);
+        e.target.textContent = state.isSatellite ? 'Bản đồ đường' : 'Vệ tinh';
+      });
+
+      document.getElementById('mapAssetList').addEventListener('click', e => {
+        const actBtn = e.target.closest('button[data-card-action]');
+        if (actBtn) {
+          e.stopPropagation();
+          const item = state.assets.find(a => a.id === actBtn.dataset.id);
+          if (!item) return;
+          if (actBtn.dataset.cardAction === 'edit') openAssetModal(item, false);
+          else { state.deleteId = item.id; state.deleteCat = item.category; document.getElementById('deleteTargetName').textContent = `Xóa "${item.title}"?`; document.getElementById('modalDelete').classList.remove('hidden'); }
+          return;
+        }
+        const card = e.target.closest('.map-side-card');
+        if (!card) return;
+        const lat = parseFloat(card.dataset.lat), lng = parseFloat(card.dataset.lng);
+        if (state.map && isFinite(lat) && isFinite(lng)) {
+          state.map.setView([lat, lng], 16);
+          const m = state.markerById[card.dataset.id];
+          if (m) m.openPopup();
+        }
+      });
+
+      ['bdsSearch'].forEach(id => document.getElementById(id).addEventListener('input', refreshAll));
+      ['bdsFilterSubType', 'bdsFilterDistrict', 'bdsFilterPosition', 'bdsFilterAge', 'bdsExcludeHeavyDis'].forEach(id => document.getElementById(id).addEventListener('change', refreshAll));
+      document.getElementById('bdsResetFilter').addEventListener('click', () => {
+        document.getElementById('bdsSearch').value = ''; document.getElementById('bdsFilterSubType').value = '';
+        document.getElementById('bdsFilterDistrict').value = ''; document.getElementById('bdsFilterPosition').value = '';
+        document.getElementById('bdsFilterPriceType').value = '';
+        document.getElementById('bdsFilterAge').value = '0'; document.getElementById('bdsExcludeHeavyDis').checked = false;
+        refreshAll();
+      });
+
+      ['dsSearch', 'dsFilterYearMin', 'dsFilterYearMax'].forEach(id => document.getElementById(id).addEventListener('input', refreshAll));
+      ['dsFilterSubType', 'dsFilterBrand', 'dsFilterAge', 'dsSort'].forEach(id => document.getElementById(id).addEventListener('change', refreshAll));
+      document.getElementById('dsResetFilter').addEventListener('click', () => {
+        document.getElementById('dsSearch').value = ''; document.getElementById('dsFilterSubType').value = '';
+        document.getElementById('dsFilterBrand').value = ''; document.getElementById('dsFilterYearMin').value = '';
+        document.getElementById('dsFilterYearMax').value = ''; document.getElementById('dsFilterPriceType').value = ''; document.getElementById('dsFilterAge').value = '0';
+        document.getElementById('dsSort').value = 'year_desc'; refreshAll();
+      });
+
+      document.getElementById('dsModelCards').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-model-filter]');
+        if (btn) { document.getElementById('dsSearch').value = btn.dataset.modelFilter; refreshAll(); }
+      });
+
+      ['bdsTableBody', 'dsTableBody'].forEach(id => {
+        document.getElementById(id).addEventListener('click', e => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const item = state.assets.find(a => a.id === btn.dataset.id);
+          if (!item) return;
+          if (btn.dataset.action === 'edit') openAssetModal(item, false);
+          else if (btn.dataset.action === 'clone') openAssetModal(item, true);
+          else if (btn.dataset.action === 'delete') {
+            state.deleteId = item.id; state.deleteCat = item.category;
+            document.getElementById('deleteTargetName').textContent = `Xóa "${item.title}"?`;
+            document.getElementById('modalDelete').classList.remove('hidden');
+          }
+        });
+      });
+
+      // Form Listeners
+      document.getElementById('btnAddAsset').addEventListener('click', () => openAssetModal(null, false));
+      document.getElementById('btnCloseAssetModal').addEventListener('click', () => document.getElementById('modalAsset').classList.add('hidden'));
+      document.getElementById('btnCancelAsset').addEventListener('click', () => document.getElementById('modalAsset').classList.add('hidden'));
+      document.getElementById('btnCatBds').addEventListener('click', () => { state.selectedAdv.clear(); state.selectedDis.clear(); setFormCategory('bds', true); });
+      document.getElementById('btnCatDs').addEventListener('click', () => { state.selectedAdv.clear(); state.selectedDis.clear(); setFormCategory('dong_san', true); });
+      document.getElementById('fieldSubType').addEventListener('change', () => {
+        state.selectedAdv.clear(); state.selectedDis.clear();
+        syncSubTypeUI(true);
+      });
+      document.getElementById('btnAddSpecRow').addEventListener('click', () => appendSpecRow('', ''));
+      document.getElementById('btnAddLandRow').addEventListener('click', () => appendLandRow('', '', ''));
+      document.getElementById('fieldLandLumpSum').addEventListener('change', syncFromLandBreakdown);
+      document.getElementById('btnToggleBldCalc').addEventListener('click', () => document.getElementById('bldCalcBox').classList.toggle('hidden'));
+      document.getElementById('btnApplyBldCalc').addEventListener('click', () => {
+        const floor = parseFloat(document.getElementById('fieldFloorArea').value) || 0;
+        const rate = parseFloat(document.getElementById('calcBldRate').value) || 0;
+        const clcl = parseFloat(document.getElementById('calcBldClcl').value) || 0;
+        if (floor <= 0 || rate <= 0) { showToast('Nhập DT sàn (m²) và Đơn giá XD trước.', 'error'); return; }
+        document.getElementById('fieldBuildingValue').value = Math.round(floor * rate * 1e6 * (clcl / 100));
+        updatePricePreview('total');
+        showToast('Đã tính giá trị CTXD và cập nhật đơn giá đất.', 'success');
+      });
+      document.getElementById('fieldNewPriceRef').addEventListener('input', () => updatePricePreview('ds'));
+      document.getElementById('bdsFilterPriceType').addEventListener('change', refreshAll);
+      document.getElementById('dsFilterPriceType').addEventListener('change', refreshAll);
+      document.getElementById('fieldPriceType').addEventListener('change', toggleContactVisibility);
+
+      // Selection checkboxes (delegated across map cards & tables)
+      document.addEventListener('change', e => {
+        const cb = e.target.closest('input.select-asset-cb');
+        if (!cb) return;
+        const id = cb.dataset.selectId;
+        if (cb.checked) state.selectedIds.add(id); else state.selectedIds.delete(id);
+        updateSelectionBar();
+      });
+      document.addEventListener('click', e => {
+        if (e.target.closest('input.select-asset-cb')) e.stopPropagation();
+      }, true);
+      document.getElementById('btnClearSelection').addEventListener('click', () => { state.selectedIds.clear(); updateSelectionBar(); refreshAll(); });
+      document.getElementById('btnOpenCompare').addEventListener('click', openCompareModal);
+      document.getElementById('btnCloseCompare').addEventListener('click', () => document.getElementById('modalCompare').classList.add('hidden'));
+      document.getElementById('btnCopySummary').addEventListener('click', () => {
+        const items = state.assets.filter(a => state.selectedIds.has(a.id));
+        copyTextSafe(buildSummaryText(items), `Đã copy tóm tắt ${items.length} tài sản để dán Zalo/Word!`);
+      });
+      document.getElementById('btnCopyFromCompare').addEventListener('click', () => {
+        const items = state.assets.filter(a => state.selectedIds.has(a.id));
+        copyTextSafe(buildSummaryText(items), `Đã copy tóm tắt ${items.length} tài sản!`);
+      });
+
+      document.getElementById('fieldUnitPriceMil').addEventListener('input', () => updatePricePreview('unit'));
+      document.getElementById('fieldPriceBds').addEventListener('input', () => updatePricePreview('total'));
+      document.getElementById('fieldBuildingValue').addEventListener('input', () => updatePricePreview('total'));
+      document.getElementById('fieldLandArea').addEventListener('input', () => updatePricePreview('total'));
+      document.getElementById('fieldAptUnitMil').addEventListener('input', () => updatePricePreview('unit'));
+      document.getElementById('fieldAptPrice').addEventListener('input', () => updatePricePreview('total'));
+      document.getElementById('fieldAptArea').addEventListener('input', () => updatePricePreview('total'));
+      document.getElementById('fieldPriceDs').addEventListener('input', () => updatePricePreview('ds'));
+
+      ['chipsAdvantages', 'chipsDisadvantages'].forEach(id => {
+        document.getElementById(id).addEventListener('click', e => {
+          const btn = e.target.closest('button[data-chip-type]');
+          if (!btn) return;
+          const set = btn.dataset.chipType === 'adv' ? state.selectedAdv : state.selectedDis;
+          if (set.has(btn.dataset.tag)) set.delete(btn.dataset.tag); else set.add(btn.dataset.tag);
+          renderFactorChips();
+        });
+      });
+
+      document.getElementById('btnGetGps').addEventListener('click', () => {
+        if (!navigator.geolocation) { showToast('Trình duyệt không hỗ trợ GPS.', 'error'); return; }
+        navigator.geolocation.getCurrentPosition(
+          pos => { document.getElementById('fieldCoordsPaste').value = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`; showToast('Đã lấy tọa độ GPS.', 'success'); },
+          () => showToast('Không lấy được GPS. Hãy dán tọa độ hoặc ghim trên bản đồ.', 'error'),
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+
+      document.getElementById('assetForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const cat = document.getElementById('fieldCategory').value;
+        const sub = document.getElementById('fieldSubType').value;
+        const isApt = cat === 'bds' && sub === 'Căn hộ chung cư';
+        const priceType = document.getElementById('fieldPriceType').value;
+        const isNew = !document.getElementById('fieldId').value;
+
+        let price = 0, unitPrice = null, buildingValue = null, landArea = null;
+        if (cat === 'bds' && isApt) {
+          price = parseFloat(document.getElementById('fieldAptPrice').value) || 0;
+          landArea = parseFloat(document.getElementById('fieldAptArea').value) || null;
+          const uMil = parseFloat(document.getElementById('fieldAptUnitMil').value);
+          if (isFinite(uMil) && uMil > 0) unitPrice = Math.round(uMil * 1e6);
+          else if (price > 0 && landArea > 0) unitPrice = Math.round(price / landArea);
+          if (!unitPrice && !price) { showToast('Nhập Đơn giá căn hộ (tr/m²) hoặc Tổng giá.', 'error'); return; }
+        } else if (cat === 'bds') {
+          price = parseFloat(document.getElementById('fieldPriceBds').value) || 0;
+          buildingValue = parseFloat(document.getElementById('fieldBuildingValue').value) || 0;
+          landArea = parseFloat(document.getElementById('fieldLandArea').value) || null;
+          const uMil = parseFloat(document.getElementById('fieldUnitPriceMil').value);
+          if (isFinite(uMil) && uMil > 0) unitPrice = Math.round(uMil * 1e6);
+          else if (price > 0 && landArea > 0) unitPrice = Math.round(Math.max(0, price - buildingValue) / landArea);
+          if (!unitPrice && !price) { showToast('Nhập Đơn giá đất (tr/m²) hoặc Tổng giá trị.', 'error'); return; }
+        } else {
+          price = parseFloat(document.getElementById('fieldPriceDs').value) || 0;
+          if (!price) { showToast('Vui lòng nhập Giá trị động sản.', 'error'); return; }
+        }
+
+        const coords = parseCoords(document.getElementById('fieldCoordsPaste').value);
+        if (cat === 'bds' && (!coords.lat || !coords.lng)) {
+          showToast('Bất động sản bắt buộc có tọa độ GPS (dán tọa độ hoặc dùng nút Ghim điểm mới).', 'error');
+          return;
+        }
+        const aptViewRaw = isApt ? [document.getElementById('fieldAptView').value.trim(), document.getElementById('fieldAptFurnish').value].filter(Boolean).join(' | ') : null;
+        const record = {
+          id: document.getElementById('fieldId').value || generateUUID(),
+          category: cat,
+          sub_type: sub,
+          title: document.getElementById('fieldTitle').value.trim(),
+          price: price || null,
+          new_price_ref: cat === 'dong_san' ? (parseFloat(document.getElementById('fieldNewPriceRef').value) || null) : null,
+          unit_price: cat === 'bds' ? unitPrice : null,
+          building_value: (cat === 'bds' && !isApt) ? (buildingValue || null) : null,
+          price_type: priceType,
+          survey_date: document.getElementById('fieldSurveyDate').value,
+          province: document.getElementById('fieldProvince').value.trim(),
+          district: document.getElementById('fieldDistrict').value.trim(),
+          street: cat === 'bds' ? (document.getElementById('fieldStreet').value.trim() || null) : null,
+          position: cat === 'bds' ? (isApt ? document.getElementById('fieldAptFloor').value : document.getElementById('fieldPosition').value) : null,
+          land_type: cat === 'bds' ? (isApt ? 'Căn hộ chung cư' : document.getElementById('fieldLandType').value) : null,
+          land_area: (cat === 'bds' && !isApt) ? landArea : null,
+          land_breakdown: (cat === 'bds' && !isApt) ? collectLandBreakdownString() : null,
+          floor_area: cat === 'bds' ? (isApt ? landArea : (parseFloat(document.getElementById('fieldFloorArea').value) || null)) : null,
+          frontage: (cat === 'bds' && !isApt) ? (parseFloat(document.getElementById('fieldFrontage').value) || null) : null,
+          road_width: (cat === 'bds' && !isApt) ? (parseFloat(document.getElementById('fieldRoadWidth').value) || null) : null,
+          apt_layout: isApt ? (document.getElementById('fieldAptLayout').value.trim() || null) : null,
+          apt_view: aptViewRaw || null,
+          legal_status: cat === 'bds' ? (isApt ? document.getElementById('fieldAptLegal').value : document.getElementById('fieldLegalStatus').value) : null,
+          lat: cat === 'bds' ? coords.lat : null,
+          lng: cat === 'bds' ? coords.lng : null,
+          brand: cat === 'dong_san' ? (document.getElementById('fieldBrand').value.trim() || null) : null,
+          model: cat === 'dong_san' ? (document.getElementById('fieldModel').value.trim() || null) : null,
+          manufacture_year: cat === 'dong_san' ? (parseInt(document.getElementById('fieldYear').value, 10) || null) : null,
+          origin: cat === 'dong_san' ? (document.getElementById('fieldOrigin').value.trim() || null) : null,
+          condition_pct: cat === 'dong_san' ? (document.getElementById('fieldCondition').value.trim() || null) : null,
+          specs: cat === 'dong_san' ? (collectSpecsString() || null) : null,
+          advantages: Array.from(state.selectedAdv).join(', ') || null,
+          disadvantages: Array.from(state.selectedDis).join(', ') || null,
+          contact_info: priceType === 'Kết quả TĐG' ? null : (document.getElementById('fieldContact').value.trim() || null),
+          notes: document.getElementById('fieldNotes').value.trim() || null
+        };
+
+        const dupMsg = findDuplicate(record, isNew);
+        if (dupMsg) {
+          state.pendingRecord = record;
+          document.getElementById('dupWarningText').textContent = dupMsg;
+          document.getElementById('dupWarningBox').classList.remove('hidden');
+          return;
+        }
+        await commitSave(record);
+      });
+
+      document.getElementById('btnConfirmDupSave').addEventListener('click', () => state.pendingRecord && commitSave(state.pendingRecord));
+      document.getElementById('btnDismissDup').addEventListener('click', () => { state.pendingRecord = null; document.getElementById('dupWarningBox').classList.add('hidden'); });
+
+      document.getElementById('btnCancelDelete').addEventListener('click', () => { state.deleteId = null; document.getElementById('modalDelete').classList.add('hidden'); });
+      document.getElementById('btnConfirmDelete').addEventListener('click', async () => {
+        if (!state.deleteId) return;
+        const ok = await deleteRecord(state.deleteId, state.deleteCat);
+        state.deleteId = null; state.deleteCat = null;
+        document.getElementById('modalDelete').classList.add('hidden');
+        if (ok) { showToast('Đã xóa bản ghi.', 'success'); refreshAll(); }
+      });
+
+      // Sheets Modal
+      document.getElementById('btnOpenSheets').addEventListener('click', () => document.getElementById('modalSheets').classList.remove('hidden'));
+      document.getElementById('btnCloseSheetsModal').addEventListener('click', () => document.getElementById('modalSheets').classList.add('hidden'));
+      document.getElementById('btnSyncNow').addEventListener('click', () => state.gasUrl && connectGoogleSheets(state.gasUrl, state.gasToken, false));
+      document.getElementById('btnConnectSheets').addEventListener('click', () => {
+        const u = document.getElementById('gasUrlInput').value.trim();
+        const t = document.getElementById('gasTokenInput').value.trim();
+        if (!u) { showToast('Dán URL Apps Script trước.', 'error'); return; }
+        connectGoogleSheets(u, t, false);
+      });
+      document.getElementById('btnDisconnectSheets').addEventListener('click', () => {
+        safeRemoveStorage(GAS_CFG_KEY); state.gasUrl = ''; state.gasToken = ''; state.isCloud = false;
+        state.assets = loadLocalData(); updateConnectionBadge(false);
+        document.getElementById('sheetsStatusMsg').textContent = 'Đã ngắt kết nối, quay về Local Mode.';
+        showToast('Đã chuyển về Local Mode.', 'info'); refreshAll();
+      });
+      document.getElementById('btnPushLocalToSheets').addEventListener('click', async () => {
+        if (!state.isCloud || !state.gasUrl) { showToast('Hãy kết nối Google Sheets trước.', 'error'); return; }
+        const localRows = loadLocalData();
+        try {
+          await gasPost({ action: 'bulk_upsert', records: localRows });
+          await connectGoogleSheets(state.gasUrl, state.gasToken, true);
+          showToast(`Đã đẩy ${localRows.length} bản ghi lên 2 sheet!`, 'success');
+        } catch (err) { showToast('Lỗi đẩy dữ liệu: ' + err.message, 'error'); }
+      });
+      document.getElementById('btnCopyQuickLink').addEventListener('click', () => {
+        const u = document.getElementById('gasUrlInput').value.trim();
+        const t = document.getElementById('gasTokenInput').value.trim();
+        if (!u) { showToast('Nhập Web App URL trước khi tạo link kết nối nhanh.', 'error'); return; }
+        const base = window.location.href.split('#')[0];
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify({ url: u, token: t }))));
+        copyTextSafe(`${base}#cfg=${encoded}`, 'Đã copy link kết nối nhanh — gửi sang điện thoại để mở 1 chạm!');
+      });
+      document.getElementById('btnCopyGas').addEventListener('click', () => {
+        const text = document.getElementById('gasSetupCode').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Đã sao chép Code.gs!', 'success')).catch(() => fallbackCopy(text));
+        } else fallbackCopy(text);
+      });
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('Đã sao chép Code.gs!', 'success'); } catch (e) {}
+        ta.remove();
+      }
+
+      document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state.assets, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `backup_kho_gia_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast('Đã tải file sao lưu JSON.', 'success');
+      });
+      document.getElementById('inputImportJson').addEventListener('change', async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!Array.isArray(parsed)) throw new Error('File không đúng mảng JSON.');
+          const valid = parsed.filter(x => x && x.title && (x.category === 'bds' || x.category === 'dong_san')).map(x => ({ ...x, id: x.id || generateUUID() }));
+          if (state.isCloud && state.gasUrl) {
+            await gasPost({ action: 'bulk_upsert', records: valid });
+            await connectGoogleSheets(state.gasUrl, state.gasToken, true);
+          } else { for (const r of valid) await upsertRecord(r); }
+          showToast(`Đã nhập ${valid.length} bản ghi.`, 'success'); refreshAll();
+        } catch (err) { showToast('Lỗi nhập JSON: ' + err.message, 'error'); }
+        e.target.value = '';
+      });
+
+      // Boot (supports 1-tap #cfg= quick-connect link for phone/other PC)
+      if (window.lucide) window.lucide.createIcons();
+      if (window.location.hash && window.location.hash.startsWith('#cfg=')) {
+        try {
+          const decoded = JSON.parse(decodeURIComponent(escape(atob(window.location.hash.slice(5)))));
+          if (decoded && decoded.url) {
+            safeSetStorage(GAS_CFG_KEY, JSON.stringify({ url: decoded.url, token: decoded.token || '' }));
+            if (window.history && window.history.replaceState) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        } catch (e) {}
+      }
+      const rawCfg = safeGetStorage(GAS_CFG_KEY);
+      if (rawCfg) {
+        try {
+          const cfg = JSON.parse(rawCfg);
+          if (cfg && cfg.url) {
+            document.getElementById('gasUrlInput').value = cfg.url;
+            document.getElementById('gasTokenInput').value = cfg.token || '';
+            connectGoogleSheets(cfg.url, cfg.token || '', true);
+            return;
+          }
+        } catch (e) {}
+      }
+      state.assets = loadLocalData();
+      updateConnectionBadge(false);
+      refreshAll();
+    })();
+  </script>
+</body>
+</html>
